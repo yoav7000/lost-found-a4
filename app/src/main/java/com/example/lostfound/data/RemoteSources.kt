@@ -4,6 +4,10 @@ package com.example.lostfound.data
  * An item as it is stored online: the Firestore document users/{ownerUid}/items/{remoteId}.
  * [date] and [time] are ISO text ("2026-12-10", "09:15"). A delete is kept as [isDeleted] = true (a
  * tombstone), so the user's other phones learn about it on their next sync.
+ *
+ * [updatedAt] is the phone's time of the change and decides which change is newer. [syncedAt] is set by the
+ * server when it stores the document (0 before that) and says what a phone has not pulled yet: a change made
+ * offline reaches the server long after its [updatedAt].
  */
 data class RemoteItem(
     val remoteId: String,
@@ -18,6 +22,7 @@ data class RemoteItem(
     val createdAt: Long,
     val updatedAt: Long,
     val isDeleted: Boolean = false,
+    val syncedAt: Long = 0,
 )
 
 /** The online copy of each user's items. Firestore, or an in-memory stand-in in offline mode. */
@@ -28,7 +33,7 @@ interface ItemRemoteSource {
     /** Turns the document into a tombstone. */
     suspend fun markDeleted(ownerUid: String, remoteId: String, updatedAt: Long)
 
-    /** Every document of the user changed after [since] (tombstones too), oldest change first. */
+    /** Every document of the user stored after [since], a [RemoteItem.syncedAt] (tombstones too), oldest first. */
     suspend fun changedSince(ownerUid: String, since: Long): List<RemoteItem>
 }
 

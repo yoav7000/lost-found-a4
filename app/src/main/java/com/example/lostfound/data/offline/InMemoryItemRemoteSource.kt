@@ -12,21 +12,25 @@ class InMemoryItemRemoteSource : ItemRemoteSource {
     private val lock = Any()
     private val documents = mutableMapOf<String, MutableMap<String, RemoteItem>>()
 
+    /** The "server time": grows with every write. */
+    private var writes = 0L
+
     override suspend fun upsert(ownerUid: String, item: RemoteItem) {
-        synchronized(lock) { documents.getOrPut(ownerUid) { mutableMapOf() }[item.remoteId] = item }
+        synchronized(lock) { documents.getOrPut(ownerUid) { mutableMapOf() }[item.remoteId] = item.copy(syncedAt = ++writes) }
     }
 
     override suspend fun markDeleted(ownerUid: String, remoteId: String, updatedAt: Long) {
         synchronized(lock) {
             val userDocs = documents.getOrPut(ownerUid) { mutableMapOf() }
             val old = userDocs[remoteId]
-            userDocs[remoteId] = old?.copy(isDeleted = true, updatedAt = updatedAt, pictureUrl = null)
+            val tombstone = old?.copy(isDeleted = true, updatedAt = updatedAt, pictureUrl = null)
                 ?: RemoteItem(remoteId, "", "", "", "", "", "", false, null, updatedAt, updatedAt, isDeleted = true)
+            userDocs[remoteId] = tombstone.copy(syncedAt = ++writes)
         }
     }
 
     override suspend fun changedSince(ownerUid: String, since: Long): List<RemoteItem> = synchronized(lock) {
-        documents[ownerUid].orEmpty().values.filter { it.updatedAt > since }.sortedBy { it.updatedAt }
+        documents[ownerUid].orEmpty().values.filter { it.syncedAt > since }.sortedBy { it.syncedAt }
     }
 
     /** Every document of the user, tombstones too (for tests). */

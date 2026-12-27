@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -40,9 +41,8 @@ import java.util.UUID
  * Room first, online second.
  *
  * The screens read only from Room ([dao]). Every change is written to Room at once with `needsSync = true`,
- * and then a background sync, in [scope] on [ioDispatcher], sends the waiting changes to [remote] and
- * [pictureRemote] (push) and brings the user's changes from other phones into Room (pull). The sync runs
- * after every change, when a user signs in, and on [refresh]; one at a time. A failed sync keeps the local
+ * and then a background sync, in [scope] on [ioDispatcher], brings the user's changes from other phones into
+ * Room (pull) and sends the waiting changes to [remote] and [pictureRemote] (push). The sync runs after every change, when a user signs in, and on [refresh]; one at a time. A failed sync keeps the local
  * data, sets [syncStatus] and leaves the changes waiting for the next one.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -55,10 +55,15 @@ class OfflineFirstItemRepository(
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val syncTimeoutMillis: Long = SYNC_TIMEOUT_MILLIS,
+    private val stepTimeoutMillis: Long = STEP_TIMEOUT_MILLIS,
 ) : ItemRepository {
 
+    /** One sync at a time. */
     private val syncLock = Mutex()
+
+    /** One read-change-write of a row at a time, by the user or by a sync. */
+    private val rowLock = Mutex()
+
     private val _syncStatus = MutableStateFlow(SyncStatus())
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
@@ -94,7 +99,9 @@ class OfflineFirstItemRepository(
         }
     }
 
-    override fun item(key: Long): Flow<LostItem?> = dao.observe(key).map { it?.toItem() }
+    override fun item(key: Long): Flow<LostItem?> = combine(currentUser, dao.observe(key)) { user, row ->
+        row?.takeIf { it.ownerUid == user?.uid }?.toItem()
+    }
 
     override suspend fun add(fields: ItemFields): LostItem {
         val user = currentUser.value ?: error("Nobody is signed in")
@@ -122,51 +129,44 @@ class OfflineFirstItemRepository(
         return row.copy(itemKey = key).toItem()
     }
 
-    override suspend fun update(key: Long, fields: ItemFields): Boolean {
-        val existing = withContext(ioDispatcher) { dao.get(key) }?.takeIf { !it.isDeleted } ?: return false
-        val oldPicture = existing.pictureLocalPath ?: existing.pictureUrl
-        val pictureChanged = fields.picture != oldPicture
-        val withPicture = if (pictureChanged) {
-            if (existing.pictureLocalPath != null) pictures.delete(existing.pictureLocalPath)
-            existing.copy(
-                pictureLocalPath = fields.picture,
-                pictureUrl = if (fields.picture == null) null else existing.pictureUrl,
-                pictureNeedsUpload = fields.picture != null,
-            )
+    override suspend fun update(key: Long, fields: ItemFields): Boolean = changeRow(key) { row ->
+        // The form's picture is new only if it is another file that exists. If a sync replaced the picture
+        // while the form was open, the form still has the old, deleted file: then the row keeps its picture.
+        val oldPicture = row.pictureLocalPath ?: row.pictureUrl
+        val withPicture = if (fields.picture != oldPicture && pictures.exists(fields.picture)) {
+            row.copy(pictureLocalPath = fields.picture, pictureNeedsUpload = true)
         } else {
-            existing
+            row
         }
-        val updated = withPicture.withFields(fields).copy(updatedAt = nextTime(existing.updatedAt), needsSync = true)
-        withContext(ioDispatcher) { dao.update(updated) }
-        refresh()
-        return true
+        withPicture.withFields(fields)
     }
 
-    override suspend fun delete(key: Long): Boolean {
-        val existing = withContext(ioDispatcher) { dao.get(key) }?.takeIf { !it.isDeleted } ?: return false
-        // The local copy of the picture goes now; the row stays, hidden, until the delete reached Firestore.
-        pictures.delete(existing.pictureLocalPath)
-        withContext(ioDispatcher) {
-            dao.update(
-                existing.copy(
-                    isDeleted = true,
-                    needsSync = true,
-                    pictureLocalPath = null,
-                    updatedAt = nextTime(existing.updatedAt),
-                ),
-            )
-        }
-        refresh()
-        return true
-    }
+    /** The local copy of the picture goes now; the row stays, hidden, until the delete reached Firestore. */
+    override suspend fun delete(key: Long): Boolean =
+        changeRow(key) { it.copy(isDeleted = true, pictureLocalPath = null) }
 
     override suspend fun setReturned(key: Long, isReturned: Boolean) {
-        val existing = withContext(ioDispatcher) { dao.get(key) }?.takeIf { !it.isDeleted } ?: return
-        if (existing.isReturned == isReturned) return
-        withContext(ioDispatcher) {
-            dao.update(existing.copy(isReturned = isReturned, needsSync = true, updatedAt = nextTime(existing.updatedAt)))
+        changeRow(key) { it.copy(isReturned = isReturned) }
+    }
+
+    /**
+     * Reads the signed-in user's row, applies [change] and writes it, waiting for the next sync. One at a
+     * time ([rowLock]), so a sync can't write the row in between. A picture file that the row no longer uses
+     * is deleted after the write. False if the user has no such item.
+     */
+    private suspend fun changeRow(key: Long, change: (ItemEntity) -> ItemEntity): Boolean {
+        val found = withContext(ioDispatcher) {
+            rowLock.withLock {
+                val row = dao.get(key)?.takeIf { !it.isDeleted && it.ownerUid == currentUser.value?.uid }
+                    ?: return@withContext false
+                val changed = change(row)
+                dao.update(changed.copy(needsSync = true, updatedAt = nextTime(row.updatedAt)))
+                if (changed.pictureLocalPath != row.pictureLocalPath) pictures.delete(row.pictureLocalPath)
+                true
+            }
         }
-        refresh()
+        if (found) refresh()
+        return found
     }
 
     override suspend fun importPicture(source: String): String = pictures.import(source)
@@ -179,7 +179,7 @@ class OfflineFirstItemRepository(
         _syncStatus.update { it.copy(error = null) }
     }
 
-    /** Push, then pull, for the signed-in user. One sync at a time; a failure becomes [syncStatus]. */
+    /** Pull, then push, for the signed-in user. One sync at a time; a failure becomes [syncStatus]. */
     suspend fun sync() {
         val uid = currentUser.value?.uid ?: return
         syncLock.withLock {
@@ -187,10 +187,9 @@ class OfflineFirstItemRepository(
             _syncStatus.update { it.copy(isSyncing = true) }
             try {
                 withContext(ioDispatcher) {
-                    withTimeout(syncTimeoutMillis) {
-                        push(uid)
-                        pull(uid)
-                    }
+                    // Pull first: a newer change from another phone must win over an older one waiting here.
+                    pull(uid)
+                    push(uid)
                 }
                 _syncStatus.value = SyncStatus()
             } catch (e: TimeoutCancellationException) {
@@ -204,69 +203,91 @@ class OfflineFirstItemRepository(
         }
     }
 
-    /** Sends every waiting change of [uid] to Firestore and Storage. */
+    /**
+     * Sends every waiting change of [uid] to Firestore and Storage. An item that the server refuses does not
+     * stop the others; its error is thrown at the end. Without a network there is no point in going on.
+     */
     private suspend fun push(uid: String) {
+        var refused: RemoteException? = null
         for (row in dao.pendingSync(uid)) {
-            if (row.isDeleted) {
-                remote.markDeleted(uid, row.remoteId, row.updatedAt)
-                if (row.pictureUrl != null) {
-                    try {
-                        pictureRemote.delete(uid, row.remoteId)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // The tombstone is written; a picture left behind online is not worth failing for.
-                    }
-                }
-                dao.delete(row.itemKey)
-                continue
+            try {
+                withTimeout(stepTimeoutMillis) { push(uid, row) }
+            } catch (e: RemoteException) {
+                if (e.error == SyncError.Network) throw e
+                if (refused == null) refused = e
             }
-            var url = row.pictureUrl
-            val localPath = row.pictureLocalPath
-            if (row.pictureNeedsUpload && localPath != null) {
-                url = pictureRemote.upload(uid, row.remoteId, localPath)
-                dao.setPictureUrl(row.itemKey, url)
-            }
-            remote.upsert(uid, row.toRemote(url))
-            dao.markSynced(row.itemKey, row.updatedAt)
         }
+        refused?.let { throw it }
     }
 
-    /** Brings the documents of [uid] changed since the last pull into Room. */
+    private suspend fun push(uid: String, row: ItemEntity) {
+        if (row.isDeleted) {
+            remote.markDeleted(uid, row.remoteId, row.updatedAt)
+            // pictureNeedsUpload too: an upload that was cut off may still have reached Storage.
+            if (row.pictureUrl != null || row.pictureNeedsUpload) {
+                try {
+                    pictureRemote.delete(uid, row.remoteId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The tombstone is written; a picture left behind online is not worth failing for.
+                }
+            }
+            dao.delete(row.itemKey)
+            return
+        }
+        var url = row.pictureUrl
+        val localPath = row.pictureLocalPath
+        if (row.pictureNeedsUpload && localPath != null) {
+            url = pictureRemote.upload(uid, row.remoteId, localPath)
+            dao.setPictureUrl(row.itemKey, url)
+        }
+        remote.upsert(uid, row.toRemote(url))
+        dao.markSynced(row.itemKey, row.updatedAt)
+    }
+
+    /**
+     * Brings the documents of [uid] that reached the server since the last pull into Room, oldest first. The
+     * mark moves with each one, so a pull that is cut off goes on from there next time.
+     */
     private suspend fun pull(uid: String) {
         val since = dao.lastPulledAt(uid) ?: 0L
-        val changed = remote.changedSince(uid, since)
-        for (item in changed) merge(uid, item)
-        if (changed.isNotEmpty()) dao.setSyncMark(SyncMarkEntity(uid, changed.maxOf { it.updatedAt }))
+        val changed = withTimeout(stepTimeoutMillis) { remote.changedSince(uid, since) }
+        for (item in changed) {
+            withTimeout(stepTimeoutMillis) { merge(uid, item) }
+            dao.setSyncMark(SyncMarkEntity(uid, item.syncedAt))
+        }
     }
 
     private suspend fun merge(uid: String, item: RemoteItem) {
         val local = dao.getByRemoteId(item.remoteId)
-        // A change made here that has not been sent yet, and is newer, wins; the next push sends it.
+        // A change made here that has not been sent yet, and is newer, wins; the push sends it.
         if (local != null && local.needsSync && local.updatedAt >= item.updatedAt) return
         if (item.isDeleted) {
             if (local != null) {
-                pictures.delete(local.pictureLocalPath)
                 dao.delete(local.itemKey)
+                pictures.delete(local.pictureLocalPath)
             }
             return
         }
         val url = item.pictureUrl?.takeIf { it.isNotBlank() }
-        val keepLocalFile = local != null && local.pictureUrl == url && pictures.exists(local.pictureLocalPath)
-        val localPath = when {
-            keepLocalFile -> local?.pictureLocalPath
-            url == null -> {
-                pictures.delete(local?.pictureLocalPath)
-                null
-            }
-            else -> {
-                val downloaded = download(uid, item.remoteId)
-                if (downloaded != null) pictures.delete(local?.pictureLocalPath)
-                downloaded ?: local?.pictureLocalPath?.takeIf { pictures.exists(it) }
-            }
+        val oldPath = local?.pictureLocalPath?.takeIf { pictures.exists(it) }
+        val newPath = when {
+            url == null -> null
+            url == local?.pictureUrl && oldPath != null -> oldPath
+            else -> download(uid, item.remoteId) ?: oldPath
         }
-        val row = item.toEntity(ownerUid = uid, itemKey = local?.itemKey ?: 0, pictureLocalPath = localPath)
-        if (local == null) dao.insert(row) else dao.update(row)
+        val row = item.toEntity(ownerUid = uid, itemKey = local?.itemKey ?: 0, pictureLocalPath = newPath)
+        // The download can take a while. If the user changed the item meanwhile, their change is newer: keep it.
+        val written = rowLock.withLock {
+            val unchanged = dao.getByRemoteId(item.remoteId)?.updatedAt == local?.updatedAt
+            if (unchanged) {
+                if (local == null) dao.insert(row) else dao.update(row)
+            }
+            unchanged
+        }
+        val unused = if (written) oldPath else newPath
+        if (oldPath != newPath) pictures.delete(unused)
     }
 
     /** Downloads a picture into app storage; null if that fails (the list then loads it from the URL). */
@@ -287,7 +308,9 @@ class OfflineFirstItemRepository(
 
     companion object {
         const val PAGE_SIZE = 20
-        const val SYNC_TIMEOUT_MILLIS = 30_000L
+
+        /** For the pull query and for each item, not for the whole sync: many pictures take longer. */
+        const val STEP_TIMEOUT_MILLIS = 30_000L
 
         private val NOTHING_TO_LOAD = LoadStates(
             refresh = LoadState.NotLoading(endOfPaginationReached = true),

@@ -47,7 +47,7 @@
     <string name="sync_now">סנכרון עכשיו</string>
     <string name="sign_out">התנתקות</string>
     <string name="offline_title">מצב לא מקוון: Firebase לא הוגדר</string>
-    <string name="offline_message">החשבון והפריטים נשמרים בטלפון הזה בלבד. ההוראות לחיבור Firebase נמצאות ב-README.</string>
+    <string name="offline_message">הפריטים נשמרים בטלפון הזה בלבד. אחרי הפעלה מחדש של האפליקציה יש להירשם שוב עם אותו אימייל כדי לראות אותם. ההוראות לחיבור Firebase נמצאות ב-README.</string>
     <string name="dismiss">סגירה</string>
     <string name="retry">ניסיון חוזר</string>
     <string name="sync_error_network">אין חיבור לשרת. הפריטים שמורים בטלפון ויסונכרנו מאוחר יותר.</string>

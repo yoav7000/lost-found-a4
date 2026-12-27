@@ -41,7 +41,9 @@ Rules for the coding agent in this repo. Read SPEC.md first; it is the source of
   `withContext(Dispatchers.IO)` for files and sync, `await()` for Firebase tasks. Never block with `runBlocking`
   in app code.
 - Sync errors are state (`ItemRepository.syncStatus`), shown by the list; never a crash, never a toast.
-- Every query filters by the signed-in user's uid.
+- Every query filters by the signed-in user's uid; an item found by key is checked against it too.
+- A sync pulls before it pushes. `updatedAt` (phone time) says which change is newer; `syncedAt` (server time)
+  says what was not pulled yet. Never use one for the other.
 - A schema change needs a new database version, a migration and an updated `app/schemas` JSON.
 
 ## ViewModel rules (lecture 7, "code as taught")
@@ -75,7 +77,7 @@ Rules for the coding agent in this repo. Read SPEC.md first; it is the source of
 - `app/src/androidTest`: flows on the real `LostFoundNavHost` with a test `AppContainer` (in-memory auth and
   remote, a separate Room file), the photo picker stubbed with Espresso-Intents, Room DAO tests, paging and
   restart tests. `FirebaseEmulatorTest` runs the Firebase classes against the Firebase Local Emulator Suite
-  (project `demo-lostfound`); it is skipped unless `firebaseEmulator=true` is passed (the emulator workflow does).
+  (project `demo-lostfound`); it is skipped unless `firebaseEmulator=true` is passed (see README.md).
 
 ## Commands
 ```
@@ -91,5 +93,5 @@ Rules for the coding agent in this repo. Read SPEC.md first; it is the source of
 - Don't change SPEC.md acceptance criteria to make code pass.
 
 ## Before you say done
-`assembleDebug`, `testDebugUnitTest` and the emulator workflow pass on the same commit, the app works
+`assembleDebug`, `testDebugUnitTest` and `connectedDebugAndroidTest` pass on the same commit, the app works
 without Firebase, and you list what still needs a check with a real Firebase project and on a real device.

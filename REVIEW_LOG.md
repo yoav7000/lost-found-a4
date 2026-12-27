@@ -64,4 +64,45 @@ Entries 1 and 2 were caught by rereading the code before the first push; the oth
 - **Fix:** commit `389fd81`: the screenshot theme wrapper also provides `LocalInspectionMode provides true`.
 - **Rule:** check every new screenshot, not only that the tests pass.
 
+## 6 · The sync lost or missed changes when two phones were involved
+- **Generated:** the sync pushed the waiting changes first and then pulled the documents with
+  `updatedAt > lastPulledAt`, where `updatedAt` is the time on the phone that made the change.
+- **Why wrong:** a phone that was offline overwrote a newer edit from another phone with its older one, although
+  SPEC.md says the newer one wins. And a change made offline and sent late had an `updatedAt` older than the other
+  phone's mark, so that phone never pulled it.
+- **Found by:** an agent's review of the finished code, then by two tests that failed on it
+  (`theNewerChangeWinsEvenWhenTheOlderOneIsSentLater`, `aChangeSentLateByAnotherPhoneStillArrives`).
+- **Fix:** pull first, then push; documents get a `syncedAt` server timestamp, and the pull asks by that.
+- **Rule:** the phone's time decides which change is newer, the server's time decides what was not pulled yet.
+
+## 7 · A sync and an edit could overwrite each other
+- **Generated:** `merge()` read the row, downloaded the picture, and then wrote the whole row back; an open Edit
+  form sent the path of a picture that a sync had already replaced.
+- **Why wrong:** an edit made during the download was lost without a message. Saving the open form deleted the new
+  picture and pointed the item at a deleted file, so its upload, and every sync after it, failed.
+- **Found by:** the same review; tests `anEditMadeWhileAPulledPictureDownloadsIsNotLost` and
+  `savingAFormKeepsThePictureThatASyncReplacedMeanwhile` failed on the old code.
+- **Fix:** every read-change-write of a row goes through one `Mutex`, the pull checks that the row did not change
+  during the download, and a form's picture counts as new only if its file exists.
+- **Rule:** after a suspending call, check again what was read before it.
+
+## 8 · One bad item or a slow network stopped the whole sync
+- **Generated:** one 30 s timeout around the whole sync, and the first failed upload ended the push.
+- **Why wrong:** in a Firebase project without a Storage bucket, one item with a picture kept every other item from
+  syncing; a second phone with many pictures hit the timeout and said there was no network.
+- **Found by:** the same review; tests `aPictureThatIsRefusedDoesNotStopTheOtherItems` and
+  `manySlowPicturesDoNotRunIntoTheTimeout` failed on the old code.
+- **Fix:** the timeout is per item, a refused item is skipped and its error shown at the end.
+- **Rule:** in a loop over independent items, decide what one failure does to the rest.
+
+## 9 · Item screens stayed open without a signed-in user
+- **Generated:** only the list left for Login when nobody was signed in, and items were read by key without checking
+  their owner.
+- **Why wrong:** in offline mode, when Android restores New item after killing the process, the in-memory account is
+  gone and Save would crash with "Nobody is signed in"; Details and Edit would still show the item.
+- **Found by:** the same review; `anItemScreenGoesToLoginWhenNobodyIsSignedInAnyMore` (on a CI emulator) and
+  `anotherUsersItemCannotBeOpenedOrChangedByItsKey` failed on the old code.
+- **Fix:** `LostFoundNavHost` goes to Login when the user is gone, and the repository checks the item's owner.
+- **Rule:** who may see an item is decided in the repository, for every way to reach it.
+
 _Students: add your own entries here._

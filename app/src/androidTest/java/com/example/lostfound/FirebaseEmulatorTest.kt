@@ -23,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -40,8 +41,7 @@ import java.time.LocalTime
  * with the committed firestore.rules and storage.rules. No Firebase account is needed: the project id is a
  * "demo-" one, and every option below is a placeholder, not a secret.
  *
- * Runs only when the emulators are up and the instrumentation argument firebaseEmulator=true is given, as
- * the emulator workflow does:
+ * Runs only when the emulators are up and the instrumentation argument firebaseEmulator=true is given:
  *   firebase emulators:exec --project demo-lostfound --only auth,firestore,storage \
  *     "./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.firebaseEmulator=true"
  * Otherwise every test here is skipped.
@@ -134,6 +134,18 @@ class FirebaseEmulatorTest {
         val localCopy = File(onB.pictureLocalPath!!)
         assertTrue(localCopy.exists() && localCopy.length() > 0)
 
+        // Phone A changes the picture: it replaces the file in Storage, and phone B gets the new one.
+        runBlocking {
+            val newPicture = phoneA.itemRepository.importPicture(TestApp.testPicture("emulator2", Color.RED).toString())
+            assertTrue(phoneA.itemRepository.update(added.key, FIELDS.copy(picture = newPicture)))
+        }
+        waitUntil("phone A sent the new picture") { pendingOn(phoneA, uid) == 0 }
+        phoneB.itemRepository.refresh()
+        waitUntil("phone B pulled the new picture") {
+            itemsOn(phoneB).first { it.id == "LF-E001" }.pictureLocalPath != onB.pictureLocalPath
+        }
+        assertFalse(localCopy.exists()) // the old copy is gone
+
         // A delete on phone A becomes a tombstone, removes the picture, and reaches phone B.
         runBlocking { phoneA.itemRepository.delete(added.key) }
         waitUntil("phone A sent the delete") { pendingOn(phoneA, uid) == 0 }
@@ -147,6 +159,23 @@ class FirebaseEmulatorTest {
         }
         phoneB.itemRepository.refresh()
         waitUntil("phone B applied the delete") { itemsOn(phoneB).none { it.id == "LF-E001" } }
+    }
+
+    @Test
+    fun aChangeMadeEarlierButSentLaterIsStillFound() = runBlocking {
+        val items = FirestoreItemRemoteSource(firestore)
+        val repository = FirebaseAuthRepository(auth)
+        repository.signUp(uniqueEmail("late"), PASSWORD)
+        val uid = repository.currentUser.value!!.uid
+        val keys = RemoteItem("first", "LF-1", "Keys", "", "", "2026-12-23", "09:00", false, null, 2_000, 2_000)
+        items.upsert(uid, keys)
+        val mark = items.changedSince(uid, 0).single().syncedAt
+        assertEquals(emptyList<RemoteItem>(), items.changedSince(uid, mark))
+
+        // Changed at 1000 on a phone without network, sent only now.
+        items.upsert(uid, keys.copy(remoteId = "second", title = "Wallet", createdAt = 1_000, updatedAt = 1_000))
+
+        assertEquals(listOf("Wallet"), items.changedSince(uid, mark).map { it.title })
     }
 
     @Test
