@@ -260,7 +260,7 @@ class OfflineFirstItemRepository(
                 null
             }
             else -> {
-                val downloaded = download(url)
+                val downloaded = download(uid, item.remoteId)
                 if (downloaded != null) pictures.delete(local?.pictureLocalPath)
                 downloaded ?: local?.pictureLocalPath?.takeIf { pictures.exists(it) }
             }
@@ -270,8 +270,8 @@ class OfflineFirstItemRepository(
     }
 
     /** Downloads a picture into app storage; null if that fails (the list then loads it from the URL). */
-    private suspend fun download(url: String): String? = try {
-        pictures.save(pictureRemote.download(url))
+    private suspend fun download(uid: String, remoteId: String): String? = try {
+        pictures.save(pictureRemote.download(uid, remoteId))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

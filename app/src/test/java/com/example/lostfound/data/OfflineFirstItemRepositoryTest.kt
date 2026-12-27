@@ -107,7 +107,7 @@ class OfflineFirstItemRepositoryTest {
         assertFalse(synced.pictureNeedsUpload)
         assertNotNull(synced.pictureUrl)
         assertTrue(pictureRemote.has(user.uid, synced.remoteId))
-        assertArrayEquals("content://picker/scarf.jpg".toByteArray(), pictureRemote.download(synced.pictureUrl!!))
+        assertArrayEquals("content://picker/scarf.jpg".toByteArray(), pictureRemote.download(user.uid, synced.remoteId))
         val doc = remote.delegate.documentsOf(user.uid).single()
         assertEquals(synced.remoteId, doc.remoteId)
         assertEquals("Red scarf", doc.title)
@@ -141,7 +141,7 @@ class OfflineFirstItemRepositoryTest {
         assertEquals("LF-2002", doc.id)
         assertTrue(doc.isReturned)
         assertNotEquals(firstUrl, doc.pictureUrl)
-        assertArrayEquals("content://picker/second.jpg".toByteArray(), pictureRemote.download(doc.pictureUrl!!))
+        assertArrayEquals("content://picker/second.jpg".toByteArray(), pictureRemote.download(user.uid, doc.remoteId))
         assertEquals(added.key, repository.item(added.key).first()!!.key)
         assertFalse(row(added.key).needsSync)
     }

@@ -20,9 +20,9 @@ class InMemoryPictureRemoteStore : PictureRemoteStore {
         }
     }
 
-    override suspend fun download(url: String): ByteArray {
-        val path = url.removePrefix(SCHEME).substringBefore('?')
-        return synchronized(lock) { files[path] } ?: throw NoSuchElementException("No picture at $url")
+    override suspend fun download(ownerUid: String, remoteId: String): ByteArray {
+        val path = pathOf(ownerUid, remoteId)
+        return synchronized(lock) { files[path] } ?: throw NoSuchElementException("No picture at $path")
     }
 
     override suspend fun delete(ownerUid: String, remoteId: String) {

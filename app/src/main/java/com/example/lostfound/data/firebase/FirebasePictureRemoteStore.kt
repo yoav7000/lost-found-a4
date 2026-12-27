@@ -21,8 +21,8 @@ class FirebasePictureRemoteStore(private val storage: FirebaseStorage) : Picture
         ref.downloadUrl.await().toString()
     }
 
-    override suspend fun download(url: String): ByteArray = firebaseCall {
-        storage.getReferenceFromUrl(url).getBytes(MAX_DOWNLOAD_BYTES).await()
+    override suspend fun download(ownerUid: String, remoteId: String): ByteArray = firebaseCall {
+        ref(ownerUid, remoteId).getBytes(MAX_DOWNLOAD_BYTES).await()
     }
 
     override suspend fun delete(ownerUid: String, remoteId: String) = firebaseCall {

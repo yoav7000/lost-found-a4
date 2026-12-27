@@ -11,6 +11,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
@@ -80,7 +81,11 @@ class ScreenshotTest {
 
     @Composable
     private fun themed(darkTheme: Boolean, content: @Composable () -> Unit) {
-        CompositionLocalProvider(LocalAsyncImagePreviewHandler provides placeholderPictures) {
+        // Paparazzi does not set inspection mode, so Coil would try to load the (missing) files for real.
+        CompositionLocalProvider(
+            LocalInspectionMode provides true,
+            LocalAsyncImagePreviewHandler provides placeholderPictures,
+        ) {
             LostFoundTheme(darkTheme = darkTheme) { content() }
         }
     }

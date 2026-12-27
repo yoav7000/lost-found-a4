@@ -37,8 +37,8 @@ interface PictureRemoteStore {
     /** Uploads the local file as users/{ownerUid}/items/{remoteId}.jpg and returns its download URL. */
     suspend fun upload(ownerUid: String, remoteId: String, localPath: String): String
 
-    /** The bytes behind a URL that [upload] returned. */
-    suspend fun download(url: String): ByteArray
+    /** The bytes of the picture of item [remoteId] (the file that [upload] wrote, from this or another phone). */
+    suspend fun download(ownerUid: String, remoteId: String): ByteArray
 
     /** Deletes the picture; no error if there is none. */
     suspend fun delete(ownerUid: String, remoteId: String)
