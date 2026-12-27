@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isRoot
@@ -509,7 +510,8 @@ class LostFoundFlowTest {
         waitOrDump(matcher)
         // A real touch on the number, which the dial turns into an angle. The number's semantic click action
         // picked the wrong number on the CI emulator (7 gave 5, 9 gave 6), so it is not used.
-        compose.onNode(matcher).performClick()
+        // The last match is the one on the dial: at 11:09 the time above the dial also reads "9 minutes".
+        compose.onAllNodes(matcher).onLast().performClick()
         compose.waitForIdle()
     }
 
