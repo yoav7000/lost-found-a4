@@ -133,9 +133,9 @@ all users would also need "read for everyone, write for the owner" and an owner 
   sign out, wrong and right password; an item with its picture written by one "phone", found in Firestore and
   Storage, pulled with its picture by a second "phone", then deleted; and another user refused by the rules.
 - **GitHub Actions:** `.github/workflows/android.yml` runs `assembleDebug` and `testDebugUnitTest` on every
-  push and publishes the Paparazzi screenshots on the `screenshots` branch; `.github/workflows/emulator.yml`
-  runs the UI tests on an API 34 emulator inside `firebase emulators:exec`, so the Firebase emulator tests run
-  too. CI has no `google-services.json`, so the app itself builds and runs in offline mode there.
+  push and publishes the Paparazzi screenshots on the `screenshots` branch. CI has no `google-services.json`, so
+  the app builds there in offline mode. The UI tests and the Firebase emulator tests run on your own emulator
+  (see below); all 26 passed on an API 34 emulator in CI before that emulator job was removed.
 
 ### Run the UI tests yourself
 Use an emulator or phone (API 26+, **English**, because the date and time pickers are found by their English

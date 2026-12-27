@@ -5,7 +5,7 @@ prevents it next time. Format from the course: Generated / Why wrong / Found by 
 
 Only real mistakes are listed. The agent had no Android SDK, emulator, phone or Firebase project of its
 own, so it checked its work through GitHub Actions: the build and unit tests (`android.yml`), the Paparazzi
-screenshots that CI publishes on the `screenshots` branch, and the UI tests on a CI emulator (`emulator.yml`).
+screenshots that CI publishes on the `screenshots` branch, and the UI tests on a CI emulator (`emulator.yml`, since removed so the students run the UI tests on their own computer).
 Entries 1 and 2 were caught by rereading the code before the first push; the others by CI.
 
 **Students:** add what you find in your own review and on a device below, in the same format.
