@@ -112,7 +112,7 @@ all users would also need "read for everyone, write for the owner" and an owner 
   from the `AppContainer`; no `Context` in a ViewModel.
 
 ## Tests and CI
-126 unit tests (27 of them Paparazzi screenshot tests) and 29 instrumented tests, all passing in CI.
+126 unit tests (27 of them Paparazzi screenshot tests) and 30 instrumented tests, all passing in CI.
 
 - **Unit tests** (`app/src/test`): every ViewModel (Login, Sign up, list, details, new item, edit) with fakes
   and `kotlinx-coroutines-test`; `OfflineFirstItemRepository`'s sync rules (Room first, push with picture
@@ -128,7 +128,7 @@ all users would also need "read for everyone, write for the owner" and an owner 
   its picture in the list and uploaded, details, edit every field and change the picture, delete, the
   returned checkbox, back navigation), `PagingAndRestartTest` (items and pictures survive a restart; 100
   items load in more than one page; a new item is visible at the top), `ItemDaoTest` (Room queries),
-  `MainActivityTest` (Login or list at start; Login when the session ends).
+  `MainActivityTest` (Login or list at start; Login when the session ends), `HebrewTest` (the Hebrew texts).
 - **Firebase emulator tests** (`FirebaseEmulatorTest`): the app's real Firebase classes against the
   [Firebase Local Emulator Suite](https://firebase.google.com/docs/emulator-suite) (Auth, Firestore, Storage)
   with the committed `firestore.rules` and `storage.rules`, for a demo project that needs no account: sign up,
@@ -137,7 +137,7 @@ all users would also need "read for everyone, write for the owner" and an owner 
 - **GitHub Actions:** `.github/workflows/android.yml` runs `assembleDebug` and `testDebugUnitTest` on every
   push and publishes the Paparazzi screenshots on the `screenshots` branch. CI has no `google-services.json`, so
   the app builds there in offline mode. The UI tests and the Firebase emulator tests run on your own emulator
-  (see below); all 29 passed on an API 34 emulator in CI before that emulator job was removed.
+  (see below); all 30 passed on an API 34 emulator in CI before that emulator job was removed.
 
 ### Run the UI tests yourself
 Use an emulator or phone (API 26+, **English**, because the date and time pickers are found by their English

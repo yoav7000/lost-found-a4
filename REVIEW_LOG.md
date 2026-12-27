@@ -109,8 +109,9 @@ Entries 1 and 2 were caught by rereading the code before the first push; the oth
 - **Generated:** the Hebrew strings in `res/values-he`.
 - **Why wrong:** Android looks Hebrew up by its old code, `iw`. With the app's language set to Hebrew the layout
   turned right to left but every text stayed in English.
-- **Found by:** an AI review that ran our A1 app, which had the same folder, on an emulator in Hebrew.
-- **Fix:** the folder is `res/values-iw`; `HebrewTest` checks that Android finds the texts.
+- **Found by:** an AI review that ran our A1 app, which had the same folder, on an emulator in Hebrew. Here
+  `HebrewTest` failed with the old folder (got "Log in") on an API 34 emulator in CI.
+- **Fix:** the folder is `res/values-iw`, and `HebrewTest` passes.
 - **Rule:** open the app once in every language it claims to support.
 
 _Students: add your own entries here._
