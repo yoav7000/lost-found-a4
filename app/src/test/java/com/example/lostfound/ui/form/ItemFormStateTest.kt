@@ -32,9 +32,36 @@ class ItemFormStateTest {
     }
 
     @Test
-    fun saveAndDismissAreNotFieldChanges() {
+    fun aFormWithAPictureSurvivesTheRoundTrip() {
+        val handle = SavedStateHandle()
+        val fields = SampleItems.items[0].toFields().copy(picture = "/data/pictures/a.jpg")
+        handle.writeFormFields(fields)
+        assertEquals(fields, handle.readFormFields())
+    }
+
+    @Test
+    fun saveDismissAndPicturePickedAreNotFieldChanges() {
         val state = ItemFormState()
         assertNull(state.withFieldChange(ItemFormEvent.Save))
         assertNull(state.withFieldChange(ItemFormEvent.SavedDialogDismissed))
+        assertNull(state.withFieldChange(ItemFormEvent.PicturePicked("content://media/1")))
+    }
+
+    @Test
+    fun pictureImportStatesAndWhenSaveIsPossible() {
+        val loading = ItemFormState().withPictureLoading()
+        assertEquals(true, loading.pictureLoading)
+        assertEquals(false, loading.canSave)
+
+        val imported = loading.withPictureImported("/data/pictures/a.jpg")
+        assertEquals("/data/pictures/a.jpg", imported.fields.picture)
+        assertEquals(true, imported.canSave)
+
+        val failed = loading.withPictureImported(null)
+        assertEquals(true, failed.pictureError)
+        assertNull(failed.fields.picture)
+
+        assertEquals(false, ItemFormState(step = FormStep.Saving).canSave)
+        assertEquals(false, ItemFormState(step = FormStep.Saved).canSave)
     }
 }

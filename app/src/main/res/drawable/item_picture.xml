@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The one static picture every item shows (A2 has no camera or gallery). -->
+<!-- The placeholder picture of an item without its own picture; also the app picture on Login. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="96dp"
     android:height="96dp"

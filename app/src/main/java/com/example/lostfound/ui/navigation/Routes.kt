@@ -5,7 +5,15 @@ import kotlinx.serialization.Serializable
 // Type-safe routes for the NavHost. A route holds only the item's key, never the item itself:
 // the destination's ViewModel reads the key with SavedStateHandle.toRoute() and loads the item.
 
-/** The items list, the start destination. */
+/** Login with email and password; the start destination when nobody is signed in. */
+@Serializable
+data object Login
+
+/** Create an account. */
+@Serializable
+data object SignUp
+
+/** The items list; the start destination when a user is signed in. */
 @Serializable
 data object ItemList
 

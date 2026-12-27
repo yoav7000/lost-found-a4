@@ -11,6 +11,9 @@ sealed interface FormStep {
     /** The user is filling in the form. */
     data object Editing : FormStep
 
+    /** Save was accepted and the item is being written; the Save button shows a progress indicator. */
+    data object Saving : FormStep
+
     /** The item was saved and the "saved" AlertDialog is showing. */
     data object Saved : FormStep
 
@@ -20,13 +23,19 @@ sealed interface FormStep {
 
 /**
  * The state of the New item and Edit item forms. [errors] shows under the fields; it is set by a rejected
- * Save and each field's error clears when that field changes.
+ * Save and each field's error clears when that field changes. [pictureLoading] is true while a picked
+ * picture is copied into the app's storage; [pictureError] when that failed.
  */
 data class ItemFormState(
     val fields: ItemFields = ItemFields(),
     val errors: ItemErrors = ItemErrors(),
     val step: FormStep = FormStep.Editing,
-)
+    val pictureLoading: Boolean = false,
+    val pictureError: Boolean = false,
+) {
+    /** Save is possible while the user is editing and no picture is still being copied. */
+    val canSave: Boolean get() = step == FormStep.Editing && !pictureLoading
+}
 
 /** What the user does in a form. New item uses these as they are; Edit item wraps them. */
 sealed interface ItemFormEvent {
@@ -38,6 +47,9 @@ sealed interface ItemFormEvent {
     data class TimeChanged(val time: LocalTime) : ItemFormEvent
     data class ReturnedChanged(val isReturned: Boolean) : ItemFormEvent
 
+    /** The photo picker returned this picture (a content:// uri). The ViewModel copies it into app storage. */
+    data class PicturePicked(val uri: String) : ItemFormEvent
+
     /** Save was pressed. */
     data object Save : ItemFormEvent
 
@@ -46,8 +58,8 @@ sealed interface ItemFormEvent {
 }
 
 /**
- * Applies a field change to the form, and clears that field's error. Returns null for [ItemFormEvent.Save]
- * and [ItemFormEvent.SavedDialogDismissed], which the ViewModels handle themselves.
+ * Applies a field change to the form, and clears that field's error. Returns null for [ItemFormEvent.Save],
+ * [ItemFormEvent.SavedDialogDismissed] and [ItemFormEvent.PicturePicked], which the ViewModels handle themselves.
  */
 fun ItemFormState.withFieldChange(event: ItemFormEvent): ItemFormState? = when (event) {
     is ItemFormEvent.TitleChanged ->
@@ -61,7 +73,17 @@ fun ItemFormState.withFieldChange(event: ItemFormEvent): ItemFormState? = when (
     is ItemFormEvent.TimeChanged ->
         copy(fields = fields.copy(time = event.time), errors = errors.copy(time = null))
     is ItemFormEvent.ReturnedChanged -> copy(fields = fields.copy(isReturned = event.isReturned))
-    ItemFormEvent.Save, ItemFormEvent.SavedDialogDismissed -> null
+    is ItemFormEvent.PicturePicked, ItemFormEvent.Save, ItemFormEvent.SavedDialogDismissed -> null
+}
+
+/** The form while a picked picture is being copied. */
+fun ItemFormState.withPictureLoading() = copy(pictureLoading = true, pictureError = false)
+
+/** The form after the copy: the new picture's path, or the error if the copy failed (null). */
+fun ItemFormState.withPictureImported(path: String?) = if (path == null) {
+    copy(pictureLoading = false, pictureError = true)
+} else {
+    copy(fields = fields.copy(picture = path), pictureLoading = false, pictureError = false)
 }
 
 // The form's input in SavedStateHandle, so it survives process death as well as rotation. Every value is a
@@ -73,6 +95,7 @@ private const val LOCATION = "form_location"
 private const val DATE = "form_date"
 private const val TIME = "form_time"
 private const val RETURNED = "form_returned"
+private const val PICTURE = "form_picture"
 
 /** The form input saved earlier in this handle, or null when nothing was saved yet. */
 fun SavedStateHandle.readFormFields(): ItemFields? {
@@ -85,6 +108,7 @@ fun SavedStateHandle.readFormFields(): ItemFields? {
         date = get<String>(DATE)?.let(LocalDate::parse),
         time = get<String>(TIME)?.let(LocalTime::parse),
         isReturned = get<Boolean>(RETURNED) ?: false,
+        picture = get<String>(PICTURE),
     )
 }
 
@@ -96,4 +120,5 @@ fun SavedStateHandle.writeFormFields(fields: ItemFields) {
     set(DATE, fields.date?.toString())
     set(TIME, fields.time?.toString())
     set(RETURNED, fields.isReturned)
+    set(PICTURE, fields.picture)
 }

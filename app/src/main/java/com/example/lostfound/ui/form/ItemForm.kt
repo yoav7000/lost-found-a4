@@ -1,6 +1,7 @@
 package com.example.lostfound.ui.form
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,18 +17,22 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,10 +57,13 @@ import com.example.lostfound.ui.common.ItemTimePickerDialog
 import com.example.lostfound.ui.common.LabeledField
 import com.example.lostfound.ui.common.PickerField
 import com.example.lostfound.ui.common.TestTags
+import com.example.lostfound.ui.common.message
 
 /**
  * The form shared by New item and Edit item. Stateless: it shows [form] and sends every change through
- * [onEvent]. [showReturned] adds the returned checkbox and [onDeleteClick] the Delete button (Edit only).
+ * [onEvent]. [onPickPicture] asks the Route to open the photo picker; the picked picture comes back as
+ * [ItemFormEvent.PicturePicked]. [showReturned] adds the returned checkbox and [onDeleteClick] the Delete
+ * button (Edit only).
  *
  * Whether a picker is open is only this composable's business (it is not data and not a message), so it is
  * kept here with rememberSaveable; the picked value goes to the ViewModel as an event.
@@ -64,12 +72,14 @@ import com.example.lostfound.ui.common.TestTags
 fun ItemForm(
     form: ItemFormState,
     onEvent: (ItemFormEvent) -> Unit,
+    onPickPicture: () -> Unit,
     modifier: Modifier = Modifier,
     showReturned: Boolean = false,
     onDeleteClick: (() -> Unit)? = null,
 ) {
     val fields = form.fields
     val errors = form.errors
+    val enabled = form.step != FormStep.Saving
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
 
@@ -81,11 +91,11 @@ fun ItemForm(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ItemPicture(
-            modifier = Modifier
-                .size(96.dp)
-                .align(Alignment.CenterHorizontally),
-            contentDescription = stringResource(R.string.item_picture),
+        PictureSection(
+            form = form,
+            enabled = enabled,
+            onPickPicture = onPickPicture,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         LabeledField(
             value = fields.title,
@@ -93,7 +103,8 @@ fun ItemForm(
             label = stringResource(R.string.field_title),
             icon = rememberVectorPainter(Icons.Filled.Create),
             testTag = TestTags.FIELD_TITLE,
-            error = errors.title,
+            errorMessage = errors.title?.message(),
+            enabled = enabled,
             capitalization = KeyboardCapitalization.Sentences,
         )
         LabeledField(
@@ -102,7 +113,8 @@ fun ItemForm(
             label = stringResource(R.string.field_id),
             icon = rememberVectorPainter(Icons.Filled.AccountBox),
             testTag = TestTags.FIELD_ID,
-            error = errors.id,
+            errorMessage = errors.id?.message(),
+            enabled = enabled,
             capitalization = KeyboardCapitalization.Characters,
         )
         LabeledField(
@@ -111,6 +123,7 @@ fun ItemForm(
             label = stringResource(R.string.field_phone),
             icon = rememberVectorPainter(Icons.Filled.Phone),
             testTag = TestTags.FIELD_PHONE,
+            enabled = enabled,
             keyboardType = KeyboardType.Phone,
         )
         LabeledField(
@@ -119,6 +132,7 @@ fun ItemForm(
             label = stringResource(R.string.field_location),
             icon = rememberVectorPainter(Icons.Filled.LocationOn),
             testTag = TestTags.FIELD_LOCATION,
+            enabled = enabled,
             capitalization = KeyboardCapitalization.Sentences,
             imeAction = ImeAction.Done,
         )
@@ -130,7 +144,8 @@ fun ItemForm(
             onPick = { pickingDate = true },
             testTag = TestTags.FIELD_DATE,
             pickTestTag = TestTags.PICK_DATE,
-            error = errors.date,
+            errorMessage = errors.date?.message(),
+            enabled = enabled,
         )
         PickerField(
             value = DateTimeText.time(fields.time),
@@ -140,7 +155,8 @@ fun ItemForm(
             onPick = { pickingTime = true },
             testTag = TestTags.FIELD_TIME,
             pickTestTag = TestTags.PICK_TIME,
-            error = errors.time,
+            errorMessage = errors.time?.message(),
+            enabled = enabled,
         )
         if (showReturned) {
             Row(
@@ -150,6 +166,7 @@ fun ItemForm(
                     .testTag(TestTags.FIELD_RETURNED)
                     .toggleable(
                         value = fields.isReturned,
+                        enabled = enabled,
                         role = Role.Checkbox,
                         onValueChange = { onEvent(ItemFormEvent.ReturnedChanged(it)) },
                     ),
@@ -161,12 +178,23 @@ fun ItemForm(
             }
         }
         Spacer(Modifier.size(4.dp))
-        Button(onClick = { onEvent(ItemFormEvent.Save) }, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = { onEvent(ItemFormEvent.Save) },
+            enabled = form.canSave,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(TestTags.SAVE),
+        ) {
+            if (form.step == FormStep.Saving) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(stringResource(R.string.save))
         }
         if (onDeleteClick != null) {
             OutlinedButton(
                 onClick = onDeleteClick,
+                enabled = enabled,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {
@@ -196,5 +224,46 @@ fun ItemForm(
             },
             onDismiss = { pickingTime = false },
         )
+    }
+}
+
+/** The item's picture (or the placeholder) with "Add picture" / "Change picture" under it. */
+@Composable
+private fun PictureSection(
+    form: ItemFormState,
+    enabled: Boolean,
+    onPickPicture: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val picture = form.fields.picture
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
+            ItemPicture(
+                picture = picture,
+                contentDescription = stringResource(R.string.item_picture),
+                modifier = Modifier
+                    .size(128.dp)
+                    .testTag(TestTags.FORM_PICTURE),
+            )
+            if (form.pictureLoading) {
+                CircularProgressIndicator(Modifier.testTag(TestTags.PICTURE_LOADING))
+            }
+        }
+        TextButton(
+            onClick = onPickPicture,
+            enabled = enabled && !form.pictureLoading,
+            modifier = Modifier.testTag(TestTags.PICK_PICTURE),
+        ) {
+            Icon(if (picture == null) Icons.Filled.Add else Icons.Filled.Edit, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (picture == null) R.string.add_picture else R.string.change_picture))
+        }
+        if (form.pictureError) {
+            Text(
+                text = stringResource(R.string.picture_error),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }

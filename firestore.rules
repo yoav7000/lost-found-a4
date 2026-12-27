@@ -1,0 +1,25 @@
+rules_version = '2';
+// Firestore rules for Lost & Found (A4). Paste into Firebase console > Firestore Database > Rules > Publish.
+// Each signed-in user reads and writes only their own items: users/{uid}/items/{itemId}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/items/{itemId} {
+      allow read: if isOwner(uid);
+      // A delete in the app writes isDeleted: true (a tombstone), so other phones of the user learn about it.
+      allow create, update: if isOwner(uid)
+        && request.resource.data.updatedAt is int
+        && request.resource.data.isDeleted is bool;
+      allow delete: if isOwner(uid);
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

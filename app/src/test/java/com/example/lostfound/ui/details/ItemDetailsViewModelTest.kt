@@ -1,7 +1,7 @@
 package com.example.lostfound.ui.details
 
 import androidx.lifecycle.SavedStateHandle
-import com.example.lostfound.data.InMemoryItemRepository
+import com.example.lostfound.testing.FakeItemRepository
 import com.example.lostfound.data.SampleItems
 import com.example.lostfound.data.toFields
 import com.example.lostfound.ui.MainDispatcherRule
@@ -21,7 +21,7 @@ class ItemDetailsViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private val repository = InMemoryItemRepository(SampleItems.fields)
+    private val repository = FakeItemRepository(SampleItems.fields)
 
     /** The SavedStateHandle that Navigation builds for the route ItemDetails(key). */
     private fun viewModelFor(key: Long) = ItemDetailsViewModel(SavedStateHandle(mapOf("key" to key)), repository)

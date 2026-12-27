@@ -2,15 +2,17 @@ package com.example.lostfound.ui.newitem
 
 import androidx.lifecycle.SavedStateHandle
 import com.example.lostfound.data.FieldError
-import com.example.lostfound.data.InMemoryItemRepository
+import com.example.lostfound.testing.FakeItemRepository
 import com.example.lostfound.data.ItemErrors
 import com.example.lostfound.data.ItemFields
+import com.example.lostfound.data.ItemRepository
 import com.example.lostfound.data.LostItem
 import com.example.lostfound.data.SampleItems
 import com.example.lostfound.ui.MainDispatcherRule
 import com.example.lostfound.ui.form.FormStep
 import com.example.lostfound.ui.form.ItemFormEvent
 import com.example.lostfound.ui.form.readFormFields
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -25,7 +27,7 @@ class NewItemViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private val repository = InMemoryItemRepository(SampleItems.fields)
+    private val repository = FakeItemRepository(SampleItems.fields)
     private val handle = SavedStateHandle()
     private val viewModel = NewItemViewModel(handle, repository)
     private val day = LocalDate.of(2026, 12, 21)
@@ -127,5 +129,60 @@ class NewItemViewModelTest {
         viewModel.onEvent(ItemFormEvent.Save)
         viewModel.onEvent(ItemFormEvent.Save)
         assertEquals(4, repository.items.first().size)
+    }
+
+    @Test
+    fun aPickedPictureIsCopiedAndItsPathIsKeptInTheFormAndSavedStateHandle() = runTest {
+        viewModel.onEvent(ItemFormEvent.PicturePicked("content://media/picker/42"))
+
+        assertEquals(listOf("content://media/picker/42"), repository.importedSources)
+        val state = viewModel.uiState.value
+        assertEquals("/data/pictures/imported-1.jpg", state.fields.picture)
+        assertEquals(false, state.pictureLoading)
+        assertEquals(false, state.pictureError)
+        assertEquals("/data/pictures/imported-1.jpg", handle.readFormFields()?.picture)
+    }
+
+    @Test
+    fun theSavedItemHasThePicture() = runTest {
+        fillValidForm()
+        viewModel.onEvent(ItemFormEvent.PicturePicked("content://media/picker/42"))
+        viewModel.onEvent(ItemFormEvent.Save)
+
+        assertEquals("/data/pictures/imported-1.jpg", repository.items.first().last().pictureLocalPath)
+    }
+
+    @Test
+    fun aPictureThatCannotBeReadShowsAnErrorAndKeepsTheOldOne() = runTest {
+        repository.failPictureImport = true
+        viewModel.onEvent(ItemFormEvent.PicturePicked("content://media/picker/not-a-picture"))
+
+        val state = viewModel.uiState.value
+        assertEquals(true, state.pictureError)
+        assertEquals(false, state.pictureLoading)
+        assertNull(state.fields.picture)
+    }
+
+    @Test
+    fun whileThePictureIsCopiedSaveWaits() = runTest {
+        val slow = SlowPictureRepository()
+        val viewModel = NewItemViewModel(SavedStateHandle(), slow)
+        viewModel.onEvent(ItemFormEvent.PicturePicked("content://media/picker/42"))
+        assertEquals(true, viewModel.uiState.value.pictureLoading)
+        assertEquals(false, viewModel.uiState.value.canSave)
+
+        viewModel.onEvent(ItemFormEvent.Save)
+        assertEquals(FormStep.Editing, viewModel.uiState.value.step)
+
+        slow.finish("/data/pictures/slow.jpg")
+        assertEquals(false, viewModel.uiState.value.pictureLoading)
+        assertEquals("/data/pictures/slow.jpg", viewModel.uiState.value.fields.picture)
+    }
+
+    /** A repository whose picture copy waits until the test calls [finish]. */
+    private class SlowPictureRepository : ItemRepository by FakeItemRepository() {
+        private val result = CompletableDeferred<String>()
+        override suspend fun importPicture(source: String): String = result.await()
+        fun finish(path: String) = result.complete(path)
     }
 }

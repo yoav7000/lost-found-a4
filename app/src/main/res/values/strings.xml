@@ -43,4 +43,40 @@
     <string name="delete_confirm_message">%1$s will be removed from the list. This can\'t be undone.</string>
     <string name="delete_confirm">Delete</string>
     <string name="not_found">This item no longer exists.</string>
+
+    <string name="sync_now">Sync now</string>
+    <string name="sign_out">Sign out</string>
+    <string name="offline_title">Offline mode: Firebase is not set up</string>
+    <string name="offline_message">Your account and items stay on this phone. See README to connect Firebase.</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="retry">Retry</string>
+    <string name="sync_error_network">Couldn\'t reach the server. Your items are saved on this phone and will sync later.</string>
+    <string name="sync_error_permission">The server refused the sync. Check the Firestore and Storage rules.</string>
+    <string name="sync_error_unknown">Sync failed. Your items are saved on this phone.</string>
+
+    <string name="add_picture">Add picture</string>
+    <string name="change_picture">Change picture</string>
+    <string name="picture_error">Couldn\'t read that picture. Try another one.</string>
+
+    <string name="login_title">Log in</string>
+    <string name="login_heading">Welcome back</string>
+    <string name="field_email">Email</string>
+    <string name="field_password">Password</string>
+    <string name="log_in">Log in</string>
+    <string name="go_to_sign_up">No account yet? Create an account</string>
+    <string name="sign_up_title">Create an account</string>
+    <string name="sign_up_heading">Report and track lost and found items</string>
+    <string name="field_new_password">Password (at least 6 characters)</string>
+    <string name="field_confirm_password">Confirm password</string>
+    <string name="sign_up">Sign up</string>
+    <string name="go_to_login">I already have an account</string>
+    <string name="error_invalid_email">Enter an email like name@example.com</string>
+    <string name="error_password_too_short">At least 6 characters</string>
+    <string name="error_password_mismatch">The passwords don\'t match</string>
+    <string name="auth_error_wrong_credentials">Wrong email or password.</string>
+    <string name="auth_error_email_in_use">An account with this email already exists.</string>
+    <string name="auth_error_weak_password">Choose a stronger password (at least 6 characters).</string>
+    <string name="auth_error_invalid_email">This email address is not valid.</string>
+    <string name="auth_error_network">No connection. Check the network and try again.</string>
+    <string name="auth_error_unknown">Something went wrong. Try again.</string>
 </resources>

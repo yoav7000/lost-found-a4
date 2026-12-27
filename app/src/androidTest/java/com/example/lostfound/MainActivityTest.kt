@@ -4,28 +4,43 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.example.lostfound.ui.common.TestTags
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The launcher: the app's one Activity starts on the items list. */
+/** The launcher: the app's one Activity starts on Login, or on the list when a user is signed in. */
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
 
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createEmptyComposeRule()
 
-    private fun str(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+    private fun str(id: Int) = TestApp.context.getString(id)
 
     @Test
-    fun theAppOpensOnTheListWithThePlusButtonInTheTopBar() {
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag(TestTags.ITEM_ROW).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasText(str(R.string.list_title)) and !hasTestTag(TestTags.ITEM_ROW)).assertIsDisplayed()
-        compose.onNode(hasContentDescription(str(R.string.add_item))).assertIsDisplayed()
+    fun withNobodySignedInTheAppOpensOnLoginWithTheOfflineNotice() {
+        TestApp.freshContainer()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(TestTags.FIELD_EMAIL)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasTestTag(TestTags.FIELD_PASSWORD)).assertIsDisplayed()
+            compose.onNode(hasTestTag(TestTags.OFFLINE_NOTICE)).assertIsDisplayed()
+            compose.onNode(hasText(str(R.string.go_to_sign_up))).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun aSignedInUserGoesStraightToTheListWithThePlusButtonInTheTopBar() {
+        val container = TestApp.freshContainer()
+        runBlocking { container.authRepository.signUp(TestApp.EMAIL, TestApp.PASSWORD) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(str(R.string.list_empty))).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasContentDescription(str(R.string.add_item))).assertIsDisplayed()
+            compose.onNode(hasContentDescription(str(R.string.sign_out))).assertIsDisplayed()
+        }
     }
 }

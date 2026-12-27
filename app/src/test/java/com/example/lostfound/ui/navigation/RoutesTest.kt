@@ -24,7 +24,9 @@ class RoutesTest {
     }
 
     @Test
-    fun listAndNewItemRoutesHaveNoArguments() {
+    fun loginSignUpListAndNewItemRoutesHaveNoArguments() {
+        assertEquals(0, serializer<Login>().descriptor.elementsCount)
+        assertEquals(0, serializer<SignUp>().descriptor.elementsCount)
         assertEquals(0, serializer<ItemList>().descriptor.elementsCount)
         assertEquals(0, serializer<NewItem>().descriptor.elementsCount)
     }

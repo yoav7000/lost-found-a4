@@ -43,4 +43,40 @@
     <string name="delete_confirm_message">%1$s יוסר מהרשימה. אי אפשר לבטל את זה.</string>
     <string name="delete_confirm">מחיקה</string>
     <string name="not_found">הפריט הזה כבר לא קיים.</string>
+
+    <string name="sync_now">סנכרון עכשיו</string>
+    <string name="sign_out">התנתקות</string>
+    <string name="offline_title">מצב לא מקוון: Firebase לא הוגדר</string>
+    <string name="offline_message">החשבון והפריטים נשמרים בטלפון הזה בלבד. ההוראות לחיבור Firebase נמצאות ב-README.</string>
+    <string name="dismiss">סגירה</string>
+    <string name="retry">ניסיון חוזר</string>
+    <string name="sync_error_network">אין חיבור לשרת. הפריטים שמורים בטלפון ויסונכרנו מאוחר יותר.</string>
+    <string name="sync_error_permission">השרת דחה את הסנכרון. כדאי לבדוק את כללי האבטחה של Firestore ו-Storage.</string>
+    <string name="sync_error_unknown">הסנכרון נכשל. הפריטים שמורים בטלפון.</string>
+
+    <string name="add_picture">הוספת תמונה</string>
+    <string name="change_picture">החלפת תמונה</string>
+    <string name="picture_error">לא הצלחנו לקרוא את התמונה. נסו תמונה אחרת.</string>
+
+    <string name="login_title">התחברות</string>
+    <string name="login_heading">ברוכים השבים</string>
+    <string name="field_email">אימייל</string>
+    <string name="field_password">סיסמה</string>
+    <string name="log_in">התחברות</string>
+    <string name="go_to_sign_up">אין לך חשבון? יצירת חשבון</string>
+    <string name="sign_up_title">יצירת חשבון</string>
+    <string name="sign_up_heading">דיווח ומעקב אחרי אבידות ומציאות</string>
+    <string name="field_new_password">סיסמה (6 תווים לפחות)</string>
+    <string name="field_confirm_password">אימות סיסמה</string>
+    <string name="sign_up">הרשמה</string>
+    <string name="go_to_login">כבר יש לי חשבון</string>
+    <string name="error_invalid_email">יש להזין אימייל כמו name@example.com</string>
+    <string name="error_password_too_short">6 תווים לפחות</string>
+    <string name="error_password_mismatch">הסיסמאות לא תואמות</string>
+    <string name="auth_error_wrong_credentials">אימייל או סיסמה שגויים.</string>
+    <string name="auth_error_email_in_use">כבר קיים חשבון עם האימייל הזה.</string>
+    <string name="auth_error_weak_password">יש לבחור סיסמה חזקה יותר (6 תווים לפחות).</string>
+    <string name="auth_error_invalid_email">כתובת האימייל לא תקינה.</string>
+    <string name="auth_error_network">אין חיבור. בדקו את הרשת ונסו שוב.</string>
+    <string name="auth_error_unknown">משהו השתבש. נסו שוב.</string>
 </resources>

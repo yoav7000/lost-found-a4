@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown by Coil when an item's picture can't be loaded: a picture frame with a cross. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:fillColor="#FFF4DDDB" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FF8C4A46" android:strokeWidth="4"
+        android:pathData="M22,26 L74,26 L74,70 L22,70 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFBA1A1A" android:strokeWidth="5"
+        android:strokeLineCap="round" android:pathData="M38,38 L58,58 M58,38 L38,58" />
+</vector>

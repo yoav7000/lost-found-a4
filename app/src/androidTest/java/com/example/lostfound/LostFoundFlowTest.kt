@@ -1,5 +1,10 @@
 package com.example.lostfound
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,6 +23,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -28,9 +35,15 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import com.example.lostfound.data.InMemoryItemRepository
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.isInternal
 import com.example.lostfound.data.LostItem
+import com.example.lostfound.data.offline.InMemoryItemRemoteSource
+import com.example.lostfound.data.offline.InMemoryPictureRemoteStore
+import com.example.lostfound.ui.common.PictureLoadedKey
+import com.example.lostfound.ui.common.PictureSourceKey
 import com.example.lostfound.data.SampleItems
 import com.example.lostfound.data.toFields
 import com.example.lostfound.ui.common.DateTimeText
@@ -41,7 +54,12 @@ import com.example.lostfound.ui.navigation.ItemList
 import com.example.lostfound.ui.navigation.LostFoundNavHost
 import com.example.lostfound.ui.navigation.NewItem
 import com.example.lostfound.ui.theme.LostFoundTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.hamcrest.Matchers.not
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -49,13 +67,16 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Every A3 flow on a device, through the app's real [LostFoundNavHost], its real ViewModels and the app's
- * one repository. The test holds the NavController, so it can check which route is showing and what the
+ * Every item flow on a device, through the app's real [LostFoundNavHost], its real ViewModels, the real
+ * Room repository and picture files, with the in-memory stand-ins for Firebase (offline mode). A user is
+ * signed in and has the three sample items. The photo picker is stubbed with Espresso-Intents: it answers
+ * with a small PNG. The test holds the NavController, so it can check which route is showing and what the
  * route carries.
  */
 @RunWith(AndroidJUnit4::class)
@@ -65,32 +86,43 @@ class LostFoundFlowTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var navController: NavHostController
+    private lateinit var container: AppContainer
 
-    private val repository: InMemoryItemRepository
-        get() = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as LostFoundApplication)
-            .container.itemRepository as InMemoryItemRepository
+    private val repository get() = container.itemRepository
 
-    private fun str(@StringRes id: Int, vararg args: Any): String =
-        InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
+    /** The signed-in user's items in the order they were added (the list shows them newest first). */
+    private fun items(): List<LostItem> = runBlocking { repository.items.first() }.sortedBy { it.key }
+
+    private fun str(@StringRes id: Int, vararg args: Any): String = TestApp.context.getString(id, *args)
 
     @Before
     fun setUp() {
-        // Every test starts from the three sample items, whatever the test before it changed.
-        repository.reset(SampleItems.fields)
+        // Every test starts with a new container: a new Room file, a signed-in user and the three sample items.
+        container = TestApp.freshContainer()
+        runBlocking {
+            container.authRepository.signUp(TestApp.EMAIL, TestApp.PASSWORD)
+            SampleItems.fields.forEach { repository.add(it) }
+        }
+        Intents.init()
         compose.setContent {
             navController = rememberNavController()
-            LostFoundTheme { LostFoundNavHost(navController = navController) }
+            LostFoundTheme { LostFoundNavHost(signedIn = true, navController = navController) }
         }
         waitForScreen(R.string.list_title)
+        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithTag(TestTags.ITEM_ROW).fetchSemanticsNodes().size == 3 }
+    }
+
+    @After
+    fun tearDown() {
+        Intents.release()
     }
 
     // ---- The list ----
 
     @Test
     fun listShowsEveryItemWithPictureTitleIdAndReturnedCheckbox() {
-        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithTag(TestTags.ITEM_ROW).fetchSemanticsNodes().size == 3 }
         assertTrue(currentRouteIs<ItemList>())
-        for (item in repository.items.value) {
+        for (item in items()) {
             row(item).assertIsDisplayed()
             compose.onNode(
                 hasTestTag(TestTags.LIST_PICTURE) and hasAnySibling(hasText(item.title)),
@@ -102,28 +134,29 @@ class LostFoundFlowTest {
 
     @Test
     fun theCheckboxTogglesReturnedAndDetailsShowsTheSameStatus() {
-        val umbrella = repository.items.value[0] // starts not returned
+        val umbrella = items()[0] // starts not returned
         checkbox(umbrella.title).assertIsOff().performClick()
-        checkbox(umbrella.title).assertIsOn()
-        assertEquals(true, repository.items.value[0].isReturned)
+        waitForChecked(umbrella.title, true)
+        assertTrue(items()[0].isReturned)
 
         row(umbrella).performClick()
         waitForScreen(R.string.details_title)
-        compose.onNode(hasTestTag(TestTags.DETAILS_STATUS)).assertTextEquals(str(R.string.returned))
+        waitForNode(hasTestTag(TestTags.DETAILS_STATUS) and hasText(str(R.string.returned)))
 
         // The status chip on details flips it back, and the list agrees.
         compose.onNode(hasTestTag(TestTags.DETAILS_STATUS)).performClick()
-        compose.onNode(hasTestTag(TestTags.DETAILS_STATUS)).assertTextEquals(str(R.string.not_returned))
+        waitForNode(hasTestTag(TestTags.DETAILS_STATUS) and hasText(str(R.string.not_returned)))
         pressBack()
         waitForScreenGone(R.string.details_title)
-        checkbox(umbrella.title).assertIsOff()
+        waitForChecked(umbrella.title, false)
+        assertFalse(items()[0].isReturned)
     }
 
     // ---- Details: the route carries the key ----
 
     @Test
     fun aRowOpensThatItemsDetailsAndTheRouteCarriesOnlyItsKey() {
-        for (item in repository.items.value) {
+        for (item in items()) {
             row(item).performClick()
             waitForScreen(R.string.details_title)
 
@@ -134,7 +167,7 @@ class LostFoundFlowTest {
                 assertEquals(listOf("key"), args)
                 assertEquals(item.key, entry.arguments!!.getLong("key"))
             }
-            compose.onNode(hasTestTag(TestTags.DETAILS_TITLE)).assertTextEquals(item.title)
+            waitForNode(hasTestTag(TestTags.DETAILS_TITLE) and hasText(item.title))
             compose.onNode(hasText(item.id)).assertIsDisplayed()
             compose.onNode(hasText(item.phone)).assertIsDisplayed()
             compose.onNode(hasText(item.location)).assertIsDisplayed()
@@ -149,7 +182,7 @@ class LostFoundFlowTest {
     // ---- New item ----
 
     @Test
-    fun plusOpensNewItemAndSavingWithDateAndTimeShowsTheDialogThenTheList() {
+    fun plusOpensNewItemAndSavingWithDateTimeAndPictureShowsTheDialogThenTheList() {
         compose.onNode(hasContentDescription(str(R.string.add_item))).performClick()
         waitForScreen(R.string.new_item_title)
         assertTrue(currentRouteIs<NewItem>())
@@ -158,6 +191,13 @@ class LostFoundFlowTest {
         field(TestTags.FIELD_ID).performTextReplacement("LF-2001")
         field(TestTags.FIELD_PHONE).performTextReplacement("050-999-8888")
         field(TestTags.FIELD_LOCATION).performTextReplacement("Lecture hall 3")
+
+        // Picture: the stubbed photo picker answers with a red PNG, which is copied into the app's storage.
+        stubPhotoPicker(TestApp.testPicture("red", Color.RED))
+        compose.onNode(hasTestTag(TestTags.PICK_PICTURE)).performScrollTo().performClick()
+        intended(not(isInternal()))
+        val picturePath = waitForFormPicture(previous = null)
+        assertTrue(picturePath.startsWith(File(TestApp.context.filesDir, "pictures").absolutePath))
 
         // Date: the first of this month, picked in the Material 3 DatePickerDialog.
         val day = LocalDate.now().withDayOfMonth(1)
@@ -174,7 +214,7 @@ class LostFoundFlowTest {
         waitForTag(TestTags.SAVED_DIALOG)
         compose.onNode(hasText(str(R.string.saved_new_message, "Red scarf"))).assertIsDisplayed()
         assertTrue(currentRouteIs<NewItem>())
-        val items = repository.items.value
+        val items = items()
         assertEquals(4, items.size)
         val added = items.last()
         assertEquals("Red scarf", added.title)
@@ -185,13 +225,22 @@ class LostFoundFlowTest {
         assertEquals(9, added.time.hour % 12)
         assertEquals(30, added.time.minute)
         assertEquals(false, added.isReturned)
+        assertEquals(picturePath, added.pictureLocalPath)
+        assertTrue(File(picturePath).exists())
 
-        // OK closes the dialog and only then goes back to the list, which shows the new item.
+        // OK closes the dialog and only then goes back to the list, which shows the new item with its picture.
         clickDialogOk()
         waitForScreenGone(R.string.new_item_title)
         assertTrue(currentRouteIs<ItemList>())
-        row(added).assertIsDisplayed()
+        waitForNode(rowMatcher(added))
         checkbox(added.title).assertIsOff()
+        waitForNode(pictureShowing(TestTags.LIST_PICTURE, picturePath), unmerged = true)
+
+        // In the background the item and its picture reach the (stand-in) Firestore and Storage.
+        val uid = container.authRepository.currentUser.value!!.uid
+        compose.waitUntil(TIMEOUT) { remoteDocs(uid).any { it.id == "LF-2001" && it.pictureUrl != null } }
+        val doc = remoteDocs(uid).first { it.id == "LF-2001" }
+        assertTrue((container.pictureRemoteStore as InMemoryPictureRemoteStore).has(uid, doc.remoteId))
     }
 
     @Test
@@ -205,32 +254,46 @@ class LostFoundFlowTest {
             compose.onAllNodes(hasText(str(R.string.error_required))).fetchSemanticsNodes().size == 4
         }
         compose.onNode(hasTestTag(TestTags.SAVED_DIALOG)).assertDoesNotExist()
-        assertEquals(3, repository.items.value.size)
+        assertEquals(3, items().size)
 
         // An id another item uses is rejected too.
         field(TestTags.FIELD_TITLE).performTextReplacement("Red scarf")
         field(TestTags.FIELD_ID).performTextReplacement("LF-1001")
         clickText(R.string.save)
-        compose.onNode(hasText(str(R.string.error_id_taken))).assertIsDisplayed()
+        waitForNode(hasText(str(R.string.error_id_taken)))
         compose.onNode(hasTestTag(TestTags.SAVED_DIALOG)).assertDoesNotExist()
-        assertEquals(3, repository.items.value.size)
+        assertEquals(3, items().size)
 
         // Back leaves without saving.
         pressBack()
         waitForScreenGone(R.string.new_item_title)
-        assertEquals(3, repository.items.value.size)
+        assertEquals(3, items().size)
     }
 
     // ---- Edit ----
 
     @Test
-    fun editInTheDetailsTopBarChangesEveryFieldAndDetailsAndListShowTheNewValues() {
-        val bottle = repository.items.value[2] // "Blue water bottle", 18 Dec 2026, not returned
+    fun editInTheDetailsTopBarChangesEveryFieldAndThePictureAndDetailsAndListShowTheNewValues() {
+        // "Blue water bottle", 18 Dec 2026, not returned, here with a green picture.
+        val oldPicture = runBlocking {
+            val bottle = items()[2]
+            val path = repository.importPicture(TestApp.testPicture("green", Color.GREEN).toString())
+            repository.update(bottle.key, bottle.toFields().copy(picture = path))
+            path
+        }
+        val bottle = items()[2]
+        waitForNode(pictureShowing(TestTags.LIST_PICTURE, oldPicture), unmerged = true)
         row(bottle).performClick()
         waitForScreen(R.string.details_title)
+        waitForNode(pictureShowing(TestTags.DETAILS_PICTURE, oldPicture), unmerged = true)
         compose.onNode(hasContentDescription(str(R.string.edit))).performClick()
         waitForScreen(R.string.edit_item_title)
         compose.runOnIdle { assertEquals(EditItem(bottle.key), navController.currentBackStackEntry!!.toRoute<EditItem>()) }
+
+        waitForNode(pictureShowing(TestTags.FORM_PICTURE, oldPicture), unmerged = true)
+        stubPhotoPicker(TestApp.testPicture("blue", Color.BLUE))
+        compose.onNode(hasTestTag(TestTags.PICK_PICTURE)).performScrollTo().performClick()
+        val newPicture = waitForFormPicture(previous = oldPicture)
 
         field(TestTags.FIELD_TITLE).performTextReplacement("Green water bottle")
         field(TestTags.FIELD_ID).performTextReplacement("LF-3003")
@@ -245,7 +308,7 @@ class LostFoundFlowTest {
 
         waitForTag(TestTags.SAVED_DIALOG)
         compose.onNode(hasText(str(R.string.saved_edit_message, "Green water bottle"))).assertIsDisplayed()
-        val updated = repository.items.value[2]
+        val updated = items()[2]
         assertEquals(bottle.key, updated.key) // same item, same place
         assertEquals("Green water bottle", updated.title)
         assertEquals("LF-3003", updated.id)
@@ -255,25 +318,29 @@ class LostFoundFlowTest {
         assertEquals(7, updated.time.hour % 12)
         assertEquals(45, updated.time.minute)
         assertEquals(true, updated.isReturned)
+        assertEquals(newPicture, updated.pictureLocalPath)
+        assertFalse(File(oldPicture).exists()) // the replaced picture's file is deleted
 
         // OK goes back to details, which shows the new values.
         clickDialogOk()
         waitForScreenGone(R.string.edit_item_title)
         waitForScreen(R.string.details_title)
         assertTrue(currentRouteIs<ItemDetails>())
-        compose.onNode(hasTestTag(TestTags.DETAILS_TITLE)).assertTextEquals("Green water bottle")
+        waitForNode(hasTestTag(TestTags.DETAILS_TITLE) and hasText("Green water bottle"))
         compose.onNode(hasText("LF-3003")).assertIsDisplayed()
         compose.onNode(hasText("053-000-1111")).assertIsDisplayed()
         compose.onNode(hasText("Main entrance")).assertIsDisplayed()
-        compose.onNode(hasTestTag(TestTags.DETAILS_STATUS)).assertTextEquals(str(R.string.returned))
+        waitForNode(hasTestTag(TestTags.DETAILS_STATUS) and hasText(str(R.string.returned)))
         compose.onNode(hasText(DateTimeText.date(newDay))).performScrollTo().assertIsDisplayed()
         compose.onNode(hasText(DateTimeText.time(updated.time))).performScrollTo().assertIsDisplayed()
+        waitForNode(pictureShowing(TestTags.DETAILS_PICTURE, newPicture), unmerged = true)
 
         // The top bar's back arrow returns to the list, which shows the new values too.
         compose.onNode(hasContentDescription(str(R.string.back))).performClick()
         waitForScreenGone(R.string.details_title)
-        row(updated).assertIsDisplayed()
-        checkbox("Green water bottle").assertIsOn()
+        waitForNode(rowMatcher(updated))
+        waitForChecked("Green water bottle", true)
+        waitForNode(pictureShowing(TestTags.LIST_PICTURE, newPicture), unmerged = true)
         compose.onNode(hasTestTag(TestTags.ITEM_ROW) and hasText(bottle.title)).assertDoesNotExist()
     }
 
@@ -281,7 +348,7 @@ class LostFoundFlowTest {
 
     @Test
     fun deleteAsksFirstThenRemovesTheItemAndReturnsToTheList() {
-        val card = repository.items.value[1] // "Student card"
+        val card = items()[1] // "Student card"
         row(card).performClick()
         waitForScreen(R.string.details_title)
         compose.onNode(hasContentDescription(str(R.string.edit))).performClick()
@@ -292,7 +359,7 @@ class LostFoundFlowTest {
         waitForTag(TestTags.DELETE_DIALOG)
         compose.onNode(hasText(str(R.string.cancel)) and hasClickAction()).performClick()
         compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasTestTag(TestTags.DELETE_DIALOG)).fetchSemanticsNodes().isEmpty() }
-        assertNotNull(repository.items.value.firstOrNull { it.key == card.key })
+        assertNotNull(items().firstOrNull { it.key == card.key })
 
         // Confirm deletes it; Edit and Details both leave, and the list no longer has it.
         clickText(R.string.delete)
@@ -302,16 +369,16 @@ class LostFoundFlowTest {
         waitForScreenGone(R.string.details_title)
         assertTrue(currentRouteIs<ItemList>())
         compose.runOnIdle { assertNull(navController.previousBackStackEntry) } // nothing left under the list
-        assertNull(repository.items.value.firstOrNull { it.key == card.key })
+        assertNull(items().firstOrNull { it.key == card.key })
+        compose.waitUntil(TIMEOUT) { compose.onAllNodesWithTag(TestTags.ITEM_ROW).fetchSemanticsNodes().size == 2 }
         compose.onNode(hasTestTag(TestTags.ITEM_ROW) and hasText(card.title)).assertDoesNotExist()
-        assertEquals(2, compose.onAllNodesWithTag(TestTags.ITEM_ROW).fetchSemanticsNodes().size)
     }
 
     // ---- Back navigation ----
 
     @Test
     fun backFromEveryScreenGoesOneStepBackAndChangesNothing() {
-        val umbrella = repository.items.value[0]
+        val umbrella = items()[0]
 
         // System back and the top bar's back arrow from New item.
         compose.onNode(hasContentDescription(str(R.string.add_item))).performClick()
@@ -332,11 +399,11 @@ class LostFoundFlowTest {
         pressBack()
         waitForScreenGone(R.string.edit_item_title)
         assertTrue(currentRouteIs<ItemDetails>())
-        compose.onNode(hasTestTag(TestTags.DETAILS_TITLE)).assertTextEquals(umbrella.title)
+        waitForNode(hasTestTag(TestTags.DETAILS_TITLE) and hasText(umbrella.title))
         compose.onNode(hasContentDescription(str(R.string.back))).performClick()
         waitForScreenGone(R.string.details_title)
         assertTrue(currentRouteIs<ItemList>())
-        assertEquals(SampleItems.fields, repository.items.value.map { it.toFields() })
+        assertEquals(SampleItems.fields, items().map { it.toFields() })
     }
 
     // ---- Helpers ----
@@ -355,8 +422,51 @@ class LostFoundFlowTest {
         compose.waitForIdle()
     }
 
-    private fun row(item: LostItem): SemanticsNodeInteraction =
-        compose.onNode(hasTestTag(TestTags.ITEM_ROW) and hasText(item.title) and hasText(str(R.string.item_id_label, item.id)))
+    private fun rowMatcher(item: LostItem): SemanticsMatcher =
+        hasTestTag(TestTags.ITEM_ROW) and hasText(item.title) and hasText(str(R.string.item_id_label, item.id))
+
+    private fun row(item: LostItem): SemanticsNodeInteraction = compose.onNode(rowMatcher(item))
+
+    /** The node with [tag] shows the picture at [path], and Coil has loaded it. */
+    private fun pictureShowing(tag: String, path: String): SemanticsMatcher =
+        hasTestTag(tag) and
+            SemanticsMatcher.expectValue(PictureSourceKey, path) and
+            SemanticsMatcher.expectValue(PictureLoadedKey, true)
+
+    private fun pictureSourceOf(tag: String): String? =
+        compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes()
+            .firstOrNull()?.config?.getOrNull(PictureSourceKey)
+
+    /** Waits until the form shows a picture other than [previous], loaded, and returns its path. */
+    private fun waitForFormPicture(previous: String?): String {
+        compose.waitUntil(TIMEOUT) { pictureSourceOf(TestTags.FORM_PICTURE).let { it != null && it != previous } }
+        val path = pictureSourceOf(TestTags.FORM_PICTURE)!!
+        waitForNode(pictureShowing(TestTags.FORM_PICTURE, path), unmerged = true)
+        return path
+    }
+
+    /** The photo picker returns [picture], as if the user picked it. */
+    private fun stubPhotoPicker(picture: Uri) {
+        intending(not(isInternal())).respondWith(
+            Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(picture)),
+        )
+    }
+
+    private fun remoteDocs(uid: String) = (container.itemRemoteSource as InMemoryItemRemoteSource).documentsOf(uid)
+
+    private fun waitForChecked(title: String, checked: Boolean) {
+        val matcher = hasContentDescription(str(R.string.mark_returned, title)) and (if (checked) isOn() else isOff())
+        waitForNode(matcher)
+    }
+
+    private fun waitForNode(matcher: SemanticsMatcher, unmerged: Boolean = false) {
+        try {
+            compose.waitUntil(TIMEOUT) { compose.onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            compose.onAllNodes(isRoot(), useUnmergedTree = true).printToLog("LostFoundFlowTest")
+            throw AssertionError("No node: ${matcher.description}", e)
+        }
+    }
 
     private fun checkbox(title: String): SemanticsNodeInteraction =
         compose.onNode(hasContentDescription(str(R.string.mark_returned, title)))

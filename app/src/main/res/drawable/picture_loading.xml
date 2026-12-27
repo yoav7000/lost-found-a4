@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown by Coil while an item's picture loads: a picture frame with hills and a sun. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path android:fillColor="#FFDAE5E1" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FF6F7975" android:strokeWidth="4"
+        android:pathData="M22,26 L74,26 L74,70 L22,70 Z" />
+    <path android:fillColor="#FF89938F" android:pathData="M24,68 L40,48 L52,60 L60,52 L72,68 Z" />
+    <path android:fillColor="#FFB0BAB6" android:pathData="M58,38 a5,5 0,1 0,10 0 a5,5 0,1 0,-10 0" />
+</vector>

@@ -59,10 +59,14 @@ jobs:
 
           adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
           adb shell am start -W -n com.example.lostfound/.MainActivity
-          shot 01_list
-          tap text "Black umbrella" && shot 02_details
-          tap content-desc "Edit" && shot 03_edit
-          back; back
+          shot 01_login
+          tap text "Create an account" && shot 02_sign_up
+          # Sign up in offline mode (made-up test account), then the empty list.
+          tap text "Email" && adb shell input text "test@example.com"
+          tap text "at least 6" && adb shell input text "secret123"
+          tap text "Confirm password" && adb shell input text "secret123"
+          back
+          tap text "Sign up" && shot 03_list_empty
           tap content-desc "Report an item" && shot 04_new_item
           tap content-desc "Pick a date" && shot 05_date_picker
           back

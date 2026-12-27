@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 sealed interface ItemDetailsUiState {
     data object Loading : ItemDetailsUiState
 
-    /** No item has this key (it was deleted, or the app restarted and the in-memory data is gone). */
+    /** No item has this key (it was deleted, here or on another phone). */
     data object NotFound : ItemDetailsUiState
 
     data class Content(val item: LostItem) : ItemDetailsUiState

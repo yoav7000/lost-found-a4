@@ -1,6 +1,9 @@
 package com.example.lostfound.ui.edit
 
 import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -45,15 +48,24 @@ fun EditItemRoute(
         if (done) onSaved()
         if (deleted) onDeleted()
     }
-    EditItemScreen(state = state, onEvent = viewModel::onEvent, onBack = onBack)
+    val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.onEvent(EditItemEvent.Form(ItemFormEvent.PicturePicked(uri.toString())))
+    }
+    EditItemScreen(
+        state = state,
+        onEvent = viewModel::onEvent,
+        onBack = onBack,
+        onPickPicture = { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+    )
 }
 
-/** Edit item. Stateless: the form with the returned checkbox and Delete, and its two dialogs. */
+/** Edit item. Stateless: the form with the picture, the returned checkbox and Delete, and its two dialogs. */
 @Composable
 fun EditItemScreen(
     state: EditItemUiState,
     onEvent: (EditItemEvent) -> Unit,
     onBack: () -> Unit,
+    onPickPicture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -71,6 +83,7 @@ fun EditItemScreen(
             is EditItemUiState.Editing -> ItemForm(
                 form = state.form,
                 onEvent = { onEvent(EditItemEvent.Form(it)) },
+                onPickPicture = onPickPicture,
                 modifier = Modifier.padding(padding),
                 showReturned = true,
                 onDeleteClick = { onEvent(EditItemEvent.DeleteClicked) },
@@ -103,6 +116,7 @@ private fun EditItemPreview() {
             state = EditItemUiState.Editing(ItemFormState(SampleItems.items[0].toFields())),
             onEvent = {},
             onBack = {},
+            onPickPicture = {},
         )
     }
 }

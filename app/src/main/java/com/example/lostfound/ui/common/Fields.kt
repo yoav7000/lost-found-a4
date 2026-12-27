@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import com.example.lostfound.R
 import com.example.lostfound.data.FieldError
 
@@ -37,11 +38,13 @@ fun LabeledField(
     icon: Painter,
     testTag: String,
     modifier: Modifier = Modifier,
-    error: FieldError? = null,
+    errorMessage: String? = null,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
     readOnly: Boolean = false,
+    enabled: Boolean = true,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: (@Composable () -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
 ) {
@@ -52,9 +55,11 @@ fun LabeledField(
         leadingIcon = { Icon(icon, contentDescription = null) },
         trailingIcon = trailingIcon,
         readOnly = readOnly,
-        isError = error != null,
-        supportingText = if (error != null) {
-            { Text(error.message()) }
+        enabled = enabled,
+        visualTransformation = visualTransformation,
+        isError = errorMessage != null,
+        supportingText = if (errorMessage != null) {
+            { Text(errorMessage) }
         } else {
             null
         },
@@ -85,7 +90,8 @@ fun PickerField(
     testTag: String,
     pickTestTag: String,
     modifier: Modifier = Modifier,
-    error: FieldError? = null,
+    errorMessage: String? = null,
+    enabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val currentOnPick by rememberUpdatedState(onPick)
@@ -100,11 +106,12 @@ fun PickerField(
         icon = icon,
         testTag = testTag,
         modifier = modifier,
-        error = error,
+        errorMessage = errorMessage,
         readOnly = true,
+        enabled = enabled,
         interactionSource = interactionSource,
         trailingIcon = {
-            IconButton(onClick = onPick, modifier = Modifier.testTag(pickTestTag)) {
+            IconButton(onClick = onPick, enabled = enabled, modifier = Modifier.testTag(pickTestTag)) {
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = pickDescription)
             }
         },

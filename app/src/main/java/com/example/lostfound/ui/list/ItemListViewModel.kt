@@ -6,38 +6,87 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.example.lostfound.LostFoundApplication
+import com.example.lostfound.data.AuthRepository
 import com.example.lostfound.data.ItemRepository
 import com.example.lostfound.data.LostItem
+import com.example.lostfound.data.SyncError
+import com.example.lostfound.data.SyncStatus
+import com.example.lostfound.data.User
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 sealed interface ItemListUiState {
-    data object Loading : ItemListUiState
+    /**
+     * The signed-in user's list. [isSyncing] shows a thin progress bar, [syncError] a message with Retry and
+     * Dismiss, [offlineMode] the "Firebase is not set up" notice. The items themselves are [ItemListViewModel.pagedItems].
+     */
+    data class Content(
+        val email: String,
+        val offlineMode: Boolean,
+        val isSyncing: Boolean = false,
+        val syncError: SyncError? = null,
+    ) : ItemListUiState
 
-    /** Every item, in order. An empty list shows the "no items yet" hint. */
-    data class Content(val items: List<LostItem>) : ItemListUiState
+    /** Nobody is signed in (any more): the screen leaves for Login. */
+    data object SignedOut : ItemListUiState
 }
 
 sealed interface ItemListEvent {
     data class ReturnedChanged(val key: Long, val isReturned: Boolean) : ItemListEvent
+
+    /** "Sync now" in the top bar, or Retry on the sync error. */
+    data object Refresh : ItemListEvent
+
+    data object SyncErrorDismissed : ItemListEvent
+
+    data object SignOut : ItemListEvent
 }
 
-/** The items list. Follows the repository, so the list redraws after any change on another screen. */
-class ItemListViewModel(private val repository: ItemRepository) : ViewModel() {
+/**
+ * The items list. The items come from Room in pages ([pagedItems]); Room tells the pager after every
+ * change, so the list redraws after a change on another screen or a sync. The rest of the screen is
+ * [uiState]: the user, offline mode and the sync status.
+ */
+class ItemListViewModel(
+    private val repository: ItemRepository,
+    private val auth: AuthRepository,
+) : ViewModel() {
 
-    val uiState: StateFlow<ItemListUiState> = repository.items
-        .map<List<LostItem>, ItemListUiState> { ItemListUiState.Content(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ItemListUiState.Loading)
+    /** The list's items, loaded in pages. A stream of pages rather than a value, so not part of [uiState]. */
+    val pagedItems: Flow<PagingData<LostItem>> = repository.pagedItems.cachedIn(viewModelScope)
+
+    val uiState: StateFlow<ItemListUiState> = combine(auth.currentUser, repository.syncStatus) { user, sync -> stateOf(user, sync) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            stateOf(auth.currentUser.value, repository.syncStatus.value),
+        )
+
+    private fun stateOf(user: User?, sync: SyncStatus): ItemListUiState =
+        if (user == null) {
+            ItemListUiState.SignedOut
+        } else {
+            ItemListUiState.Content(user.email, auth.offlineMode, sync.isSyncing, sync.error)
+        }
 
     fun onEvent(event: ItemListEvent) {
         when (event) {
             is ItemListEvent.ReturnedChanged -> viewModelScope.launch {
                 repository.setReturned(event.key, event.isReturned)
             }
+            ItemListEvent.Refresh -> {
+                repository.dismissSyncError()
+                repository.refresh()
+            }
+            ItemListEvent.SyncErrorDismissed -> repository.dismissSyncError()
+            ItemListEvent.SignOut -> viewModelScope.launch { auth.signOut() }
         }
     }
 
@@ -45,7 +94,7 @@ class ItemListViewModel(private val repository: ItemRepository) : ViewModel() {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as LostFoundApplication
-                ItemListViewModel(app.container.itemRepository)
+                ItemListViewModel(app.container.itemRepository, app.container.authRepository)
             }
         }
     }

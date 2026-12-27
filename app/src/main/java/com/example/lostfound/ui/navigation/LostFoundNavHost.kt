@@ -2,8 +2,8 @@ package com.example.lostfound.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -15,27 +15,56 @@ import com.example.lostfound.ui.edit.EditItemRoute
 import com.example.lostfound.ui.edit.EditItemViewModel
 import com.example.lostfound.ui.list.ItemListRoute
 import com.example.lostfound.ui.list.ItemListViewModel
+import com.example.lostfound.ui.login.LoginRoute
+import com.example.lostfound.ui.login.LoginViewModel
 import com.example.lostfound.ui.newitem.NewItemRoute
 import com.example.lostfound.ui.newitem.NewItemViewModel
+import com.example.lostfound.ui.signup.SignUpRoute
+import com.example.lostfound.ui.signup.SignUpViewModel
 
 /**
- * The app's navigation graph. Each destination gets its own ViewModel, scoped to its back stack entry, so
- * the ViewModel's SavedStateHandle holds that route's arguments (the item's key).
+ * The app's navigation graph. The start destination comes from the auth state: the list when [signedIn],
+ * Login otherwise, so the item screens open only after login. Each destination gets its own ViewModel,
+ * scoped to its back stack entry, so the ViewModel's SavedStateHandle holds that route's arguments.
  *
  * Navigation happens only here. Screens report "the user wants to go there" through lambdas, and they call
- * onDone/onSaved/onDeleted only when their ViewModel's state says that the work finished.
+ * onSignedIn/onSignedOut/onDone/onSaved/onDeleted only when their ViewModel's state says so.
  */
 @Composable
 fun LostFoundNavHost(
+    signedIn: Boolean,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
-    NavHost(navController = navController, startDestination = ItemList, modifier = modifier) {
+    // After login, sign up and sign out nothing is left under the new screen: back exits the app.
+    fun goToClearingEverything(route: Any) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.id) { inclusive = true }
+        }
+    }
+
+    NavHost(navController = navController, startDestination = if (signedIn) ItemList else Login, modifier = modifier) {
+        composable<Login> { entry ->
+            LoginRoute(
+                viewModel = viewModel(factory = LoginViewModel.Factory),
+                onSignedIn = { entry.ifResumed { goToClearingEverything(ItemList) } },
+                onSignUpClick = { entry.ifResumed { navController.navigate(SignUp) } },
+            )
+        }
+        composable<SignUp> { entry ->
+            SignUpRoute(
+                viewModel = viewModel(factory = SignUpViewModel.Factory),
+                onSignedUp = { entry.ifResumed { goToClearingEverything(ItemList) } },
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+            )
+        }
         composable<ItemList> { entry ->
             ItemListRoute(
                 viewModel = viewModel(factory = ItemListViewModel.Factory),
                 onItemClick = { key -> entry.ifResumed { navController.navigate(ItemDetails(key)) } },
                 onAddClick = { entry.ifResumed { navController.navigate(NewItem) } },
+                // Not only while resumed: the list may find nobody signed in while it is still opening.
+                onSignedOut = { goToClearingEverything(Login) },
             )
         }
         composable<NewItem> { entry ->

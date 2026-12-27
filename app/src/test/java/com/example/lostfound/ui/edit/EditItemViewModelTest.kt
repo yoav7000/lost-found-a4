@@ -2,7 +2,7 @@ package com.example.lostfound.ui.edit
 
 import androidx.lifecycle.SavedStateHandle
 import com.example.lostfound.data.FieldError
-import com.example.lostfound.data.InMemoryItemRepository
+import com.example.lostfound.testing.FakeItemRepository
 import com.example.lostfound.data.ItemErrors
 import com.example.lostfound.data.LostItem
 import com.example.lostfound.data.SampleItems
@@ -27,7 +27,7 @@ class EditItemViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private val repository = InMemoryItemRepository(SampleItems.fields)
+    private val repository = FakeItemRepository(SampleItems.fields)
     private val bottle = SampleItems.items[2] // "Blue water bottle", not returned
 
     /** The SavedStateHandle that Navigation builds for the route EditItem(key). */
@@ -141,5 +141,26 @@ class EditItemViewModelTest {
         repository.delete(bottle.key)
         viewModel.form(ItemFormEvent.Save)
         assertEquals(EditItemUiState.NotFound, viewModel.uiState.value)
+    }
+
+    @Test
+    fun changingThePictureSavesTheNewPath() = runTest {
+        val viewModel = EditItemViewModel(handleFor(bottle.key), repository)
+        viewModel.form(ItemFormEvent.PicturePicked("content://media/picker/7"))
+        assertEquals("/data/pictures/imported-1.jpg", viewModel.form().fields.picture)
+
+        viewModel.form(ItemFormEvent.Save)
+
+        assertEquals(FormStep.Saved, viewModel.form().step)
+        assertEquals("/data/pictures/imported-1.jpg", repository.item(bottle.key).first()!!.pictureLocalPath)
+    }
+
+    @Test
+    fun aPictureThatCannotBeReadShowsAnError() {
+        repository.failPictureImport = true
+        val viewModel = EditItemViewModel(handleFor(bottle.key), repository)
+        viewModel.form(ItemFormEvent.PicturePicked("content://media/picker/broken"))
+        assertTrue(viewModel.form().pictureError)
+        assertNull(viewModel.form().fields.picture)
     }
 }

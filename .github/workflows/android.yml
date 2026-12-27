@@ -34,7 +34,13 @@ jobs:
         run: |
           for f in app/build/test-results/testDebugUnitTest/*.xml; do
             grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
+            grep -A6 '<failure' "$f" | head -40
           done
+
+      # Room exports the database schema while it compiles; print it so it can be checked into app/schemas.
+      - name: Room schema
+        if: always()
+        run: find app/schemas -name '*.json' -print -exec cat {} \; || true
 
       - name: Upload debug APK and test reports
         if: always()

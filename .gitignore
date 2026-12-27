@@ -14,3 +14,7 @@
 *.jks
 # Paparazzi screenshots are rendered in CI and published on the "screenshots" branch.
 /app/src/test/snapshots/
+# Firebase config of the students' own project: never committed (see README.md, "Set up Firebase").
+google-services.json
+# Firebase Local Emulator Suite logs
+*-debug.log

@@ -111,7 +111,10 @@ private fun DetailsContent(item: LostItem, onToggleReturned: () -> Unit, modifie
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ItemPicture(
-            modifier = Modifier.size(160.dp),
+            picture = item.picture,
+            modifier = Modifier
+                .size(200.dp)
+                .testTag(TestTags.DETAILS_PICTURE),
             contentDescription = stringResource(R.string.item_picture),
         )
         Text(
