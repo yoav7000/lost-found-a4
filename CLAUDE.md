@@ -74,7 +74,8 @@ Rules for the coding agent in this repo. Read SPEC.md first; it is the source of
   remote stores; validation tests; Paparazzi tests of every stateless screen (light and dark).
 - `app/src/androidTest`: flows on the real `LostFoundNavHost` with a test `AppContainer` (in-memory auth and
   remote, a separate Room file), the photo picker stubbed with Espresso-Intents, Room DAO tests, paging and
-  restart tests.
+  restart tests. `FirebaseEmulatorTest` runs the Firebase classes against the Firebase Local Emulator Suite
+  (project `demo-lostfound`); it is skipped unless `firebaseEmulator=true` is passed (the emulator workflow does).
 
 ## Commands
 ```
