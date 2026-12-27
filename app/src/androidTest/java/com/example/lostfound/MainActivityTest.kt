@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.lostfound.ui.common.TestTags
@@ -41,6 +42,22 @@ class MainActivityTest {
             compose.waitUntil(10_000) { compose.onAllNodes(hasText(str(R.string.list_empty))).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(hasContentDescription(str(R.string.add_item))).assertIsDisplayed()
             compose.onNode(hasContentDescription(str(R.string.sign_out))).assertIsDisplayed()
+        }
+    }
+
+    /** As when Android restores New item after killing the process: the in-memory session is gone. */
+    @Test
+    fun anItemScreenGoesToLoginWhenNobodyIsSignedInAnyMore() {
+        val container = TestApp.freshContainer()
+        runBlocking { container.authRepository.signUp(TestApp.EMAIL, TestApp.PASSWORD) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(10_000) { compose.onAllNodes(hasText(str(R.string.list_empty))).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasContentDescription(str(R.string.add_item))).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(TestTags.FIELD_TITLE)).fetchSemanticsNodes().isNotEmpty() }
+
+            runBlocking { container.authRepository.signOut() }
+
+            compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(TestTags.FIELD_EMAIL)).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 }
