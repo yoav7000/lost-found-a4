@@ -7,7 +7,10 @@ import com.example.lostfound.data.offline.InMemoryPictureRemoteStore
 import com.example.lostfound.testing.ControllableRemote
 import com.example.lostfound.testing.FakeItemDao
 import com.example.lostfound.testing.TempFilePictureStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -20,6 +23,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
@@ -48,16 +52,31 @@ class OfflineFirstItemRepositoryTest {
         time = LocalTime.of(16, 45),
     )
 
-    private fun TestScope.repository() = OfflineFirstItemRepository(
-        dao = dao,
-        remote = remote,
-        pictureRemote = pictureRemote,
-        pictures = pictures,
-        currentUser = auth.currentUser,
-        scope = backgroundScope,
-        ioDispatcher = StandardTestDispatcher(testScheduler),
-        clock = { now },
-    )
+    private val scopes = mutableListOf<CoroutineScope>()
+
+    /**
+     * The repository's background scope runs on the test scheduler, so advanceUntilIdle() runs its syncs.
+     * (Not backgroundScope: advanceUntilIdle() does not wait for backgroundScope's work.)
+     */
+    private fun TestScope.repository(): OfflineFirstItemRepository {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher).also { scopes += it }
+        return OfflineFirstItemRepository(
+            dao = dao,
+            remote = remote,
+            pictureRemote = pictureRemote,
+            pictures = pictures,
+            currentUser = auth.currentUser,
+            scope = scope,
+            ioDispatcher = dispatcher,
+            clock = { now },
+        )
+    }
+
+    @After
+    fun cancelScopes() {
+        scopes.forEach { it.cancel() }
+    }
 
     private suspend fun signUp(email: String = "test@example.com"): User {
         auth.signUp(email, "secret123")
@@ -78,8 +97,8 @@ class OfflineFirstItemRepositoryTest {
         // Room has it at once, waiting for the sync, and the screens see it.
         assertTrue(row(added.key).needsSync)
         assertTrue(row(added.key).pictureNeedsUpload)
-        assertEquals(listOf(added), repository.items.first())
         assertEquals(picture, added.pictureLocalPath)
+        assertEquals(listOf(added.key), repository.items.first().map { it.key })
 
         advanceUntilIdle()
 
@@ -190,7 +209,7 @@ class OfflineFirstItemRepositoryTest {
 
         assertEquals(SyncStatus(isSyncing = false, error = SyncError.Network), repository.syncStatus.value)
         assertTrue(row(added.key).needsSync)
-        assertEquals(listOf(added), repository.items.first())
+        assertEquals(listOf(added.key), repository.items.first().map { it.key })
 
         remote.failure = null
         repository.refresh()

@@ -1,5 +1,7 @@
 package com.example.lostfound.data
 
+import androidx.paging.LoadState
+import androidx.paging.LoadStates
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -83,7 +85,8 @@ class OfflineFirstItemRepository(
 
     override val pagedItems: Flow<PagingData<LostItem>> = currentUser.flatMapLatest { user ->
         if (user == null) {
-            flowOf(PagingData.empty())
+            // No pages to load. Explicit load states, so the list shows "empty" rather than "loading".
+            flowOf(PagingData.from(emptyList(), sourceLoadStates = NOTHING_TO_LOAD))
         } else {
             Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) { dao.pagingSource(user.uid) }
                 .flow
@@ -285,5 +288,11 @@ class OfflineFirstItemRepository(
     companion object {
         const val PAGE_SIZE = 20
         const val SYNC_TIMEOUT_MILLIS = 30_000L
+
+        private val NOTHING_TO_LOAD = LoadStates(
+            refresh = LoadState.NotLoading(endOfPaginationReached = true),
+            prepend = LoadState.NotLoading(endOfPaginationReached = true),
+            append = LoadState.NotLoading(endOfPaginationReached = true),
+        )
     }
 }

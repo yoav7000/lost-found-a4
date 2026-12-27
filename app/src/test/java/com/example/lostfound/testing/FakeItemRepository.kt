@@ -1,5 +1,7 @@
 package com.example.lostfound.testing
 
+import androidx.paging.LoadState
+import androidx.paging.LoadStates
 import androidx.paging.PagingData
 import com.example.lostfound.data.ItemFields
 import com.example.lostfound.data.ItemRepository
@@ -25,7 +27,7 @@ class FakeItemRepository(initial: List<ItemFields> = emptyList()) : ItemReposito
     private val _syncStatus = MutableStateFlow(SyncStatus())
 
     override val items: StateFlow<List<LostItem>> = _items.asStateFlow()
-    override val pagedItems: Flow<PagingData<LostItem>> = _items.map { PagingData.from(it) }
+    override val pagedItems: Flow<PagingData<LostItem>> = _items.map { PagingData.from(it, sourceLoadStates = ALL_LOADED) }
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
     /** How many times [refresh] was called. */
@@ -80,5 +82,14 @@ class FakeItemRepository(initial: List<ItemFields> = emptyList()) : ItemReposito
 
     fun setSyncStatus(status: SyncStatus) {
         _syncStatus.value = status
+    }
+
+    private companion object {
+        /** A static list has nothing more to load; without explicit load states a presenter waits forever. */
+        val ALL_LOADED = LoadStates(
+            refresh = LoadState.NotLoading(endOfPaginationReached = true),
+            prepend = LoadState.NotLoading(endOfPaginationReached = true),
+            append = LoadState.NotLoading(endOfPaginationReached = true),
+        )
     }
 }

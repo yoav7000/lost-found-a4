@@ -96,8 +96,15 @@ class ScreenshotTest {
 
     private val signedIn = ItemListUiState.Content(email = "test@example.com", offlineMode = false)
 
+    /** Every page loaded: without explicit load states the list would keep showing "loading". */
+    private val allLoaded = LoadStates(
+        refresh = LoadState.NotLoading(endOfPaginationReached = true),
+        prepend = LoadState.NotLoading(endOfPaginationReached = true),
+        append = LoadState.NotLoading(endOfPaginationReached = true),
+    )
+
     @Composable
-    private fun pages(items: List<LostItem>) = flowOf(PagingData.from(items)).collectAsLazyPagingItems()
+    private fun pages(items: List<LostItem>) = flowOf(PagingData.from(items, sourceLoadStates = allLoaded)).collectAsLazyPagingItems()
 
     private val newFields = ItemFields(
         title = "Keys on a red ring",
