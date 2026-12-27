@@ -62,7 +62,8 @@ Rules for the coding agent in this repo. Read SPEC.md first; it is the source of
 
 ## UI rules
 - Colours and type from `MaterialTheme` only; raw colours only in `ui/theme/Color.kt`.
-- Every string in `res/values/strings.xml` and `res/values-he/strings.xml`.
+- Every string in `res/values/strings.xml` and `res/values-iw/strings.xml` (`iw` is the
+  code Android looks Hebrew up by; not `values-he`).
 - All form fields use `LabeledField` (OutlinedTextField + label + leading icon); date and time use
   `PickerField`. Touch targets at least 48 dp. `start`/`end` only.
 - Pictures only through `ItemPicture` (Coil `AsyncImage` with placeholder and error images).
