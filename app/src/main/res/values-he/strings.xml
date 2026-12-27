@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">אבידות ומציאות</string>
+
+    <string name="list_title">אבידות ומציאות</string>
+    <string name="list_empty">אין עדיין פריטים. הקישו על + כדי לדווח.</string>
+    <string name="add_item">דיווח על פריט</string>
+    <string name="item_id_label">מזהה: %1$s</string>
+    <string name="returned">הוחזר</string>
+    <string name="not_returned">עדיין לא הוחזר</string>
+    <string name="mark_returned">סימון %1$s כהוחזר</string>
+
+    <string name="new_item_title">פריט חדש</string>
+    <string name="edit_item_title">עריכת פריט</string>
+    <string name="details_title">פרטי הפריט</string>
+    <string name="back">חזרה</string>
+    <string name="edit">עריכה</string>
+    <string name="save">שמירה</string>
+    <string name="delete">מחיקת הפריט</string>
+
+    <string name="field_title">כותרת</string>
+    <string name="field_id">מזהה</string>
+    <string name="field_phone">טלפון ליצירת קשר</string>
+    <string name="field_location">מיקום (איפה אבד או נמצא)</string>
+    <string name="field_location_short">מיקום</string>
+    <string name="field_status">סטטוס</string>
+    <string name="error_required">שדה חובה</string>
+    <string name="error_id_taken">פריט אחר כבר משתמש במזהה הזה</string>
+    <string name="not_given">לא צוין</string>
+    <string name="item_picture">תמונת הפריט</string>
+    <string name="item_when_label">%1$s · %2$s</string>
+    <string name="field_date">תאריך (אבד או נמצא)</string>
+    <string name="field_time">שעה</string>
+    <string name="pick_date">בחירת תאריך</string>
+    <string name="pick_time">בחירת שעה</string>
+    <string name="select_time">בחירת שעה</string>
+    <string name="ok">אישור</string>
+    <string name="cancel">ביטול</string>
+    <string name="saved_title">הפריט נשמר</string>
+    <string name="saved_new_message">%1$s נוסף לרשימה.</string>
+    <string name="saved_edit_message">השינויים ב%1$s נשמרו.</string>
+    <string name="delete_confirm_title">למחוק את הפריט?</string>
+    <string name="delete_confirm_message">%1$s יוסר מהרשימה. אי אפשר לבטל את זה.</string>
+    <string name="delete_confirm">מחיקה</string>
+    <string name="not_found">הפריט הזה כבר לא קיים.</string>
+</resources>

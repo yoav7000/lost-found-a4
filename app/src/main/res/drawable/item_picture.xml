@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one static picture every item shows (A2 has no camera or gallery). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- background tile -->
+    <path android:fillColor="#FFDAE5E1" android:pathData="M0,0h96v96h-96z" />
+    <!-- bag handle -->
+    <path android:fillColor="#00000000" android:strokeColor="#FF00504A" android:strokeWidth="5"
+        android:pathData="M36,34 L36,26 Q36,18 48,18 Q60,18 60,26 L60,34" />
+    <!-- bag body -->
+    <path android:fillColor="#FF006A60" android:pathData="M22,34 L74,34 L78,80 L18,80 Z" />
+    <!-- tag string -->
+    <path android:fillColor="#00000000" android:strokeColor="#FF7C5800" android:strokeWidth="2"
+        android:pathData="M64,40 L70,52" />
+    <!-- luggage tag -->
+    <path android:fillColor="#FFF6BE48" android:pathData="M64,52 L80,52 L80,68 L72,74 L64,68 Z" />
+    <path android:fillColor="#FF7C5800" android:pathData="M70,58 a2,2 0,1 0,4 0 a2,2 0,1 0,-4 0" />
+    <!-- question mark on the bag -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFAFDFA" android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M40,50 Q40,43 47,43 Q54,43 54,49 Q54,54 47,56 L47,60" />
+    <path android:fillColor="#FFFAFDFA" android:pathData="M44,68 a3,3 0,1 0,6 0 a3,3 0,1 0,-6 0" />
+</vector>

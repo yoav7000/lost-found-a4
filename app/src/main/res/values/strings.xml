@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lost &amp; Found</string>
+
+    <string name="list_title">Lost &amp; Found</string>
+    <string name="list_empty">No items yet. Tap + to report one.</string>
+    <string name="add_item">Report an item</string>
+    <string name="item_id_label">Id: %1$s</string>
+    <string name="returned">Returned</string>
+    <string name="not_returned">Not returned yet</string>
+    <string name="mark_returned">Mark %1$s as returned</string>
+
+    <string name="new_item_title">New item</string>
+    <string name="edit_item_title">Edit item</string>
+    <string name="details_title">Item details</string>
+    <string name="back">Back</string>
+    <string name="edit">Edit</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete item</string>
+
+    <string name="field_title">Title</string>
+    <string name="field_id">Id</string>
+    <string name="field_phone">Contact phone</string>
+    <string name="field_location">Location (where it was lost or found)</string>
+    <string name="field_location_short">Location</string>
+    <string name="field_status">Status</string>
+    <string name="error_required">Required</string>
+    <string name="error_id_taken">Another item already uses this id</string>
+    <string name="not_given">Not given</string>
+    <string name="item_picture">Item picture</string>
+    <string name="item_when_label">%1$s · %2$s</string>
+    <string name="field_date">Date (lost or found)</string>
+    <string name="field_time">Time</string>
+    <string name="pick_date">Pick a date</string>
+    <string name="pick_time">Pick a time</string>
+    <string name="select_time">Select time</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="saved_title">Item saved</string>
+    <string name="saved_new_message">%1$s was added to the list.</string>
+    <string name="saved_edit_message">Your changes to %1$s were saved.</string>
+    <string name="delete_confirm_title">Delete this item?</string>
+    <string name="delete_confirm_message">%1$s will be removed from the list. This can\'t be undone.</string>
+    <string name="delete_confirm">Delete</string>
+    <string name="not_found">This item no longer exists.</string>
+</resources>
