@@ -373,6 +373,8 @@ class LostFoundFlowTest {
         waitForScreenGone(R.string.details_title)
         assertTrue(currentRouteIs<ItemList>())
         compose.runOnIdle { assertNull(navController.previousBackStackEntry) } // nothing left under the list
+        // Nothing in the app takes the next Back either, so Android leaves the app.
+        compose.runOnIdle { assertFalse(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
         assertNull(items().firstOrNull { it.key == card.key })
         compose.waitUntil(TIMEOUT) { compose.onAllNodesWithTag(TestTags.ITEM_ROW).fetchSemanticsNodes().size == 2 }
         compose.onNode(hasTestTag(TestTags.ITEM_ROW) and hasText(card.title)).assertDoesNotExist()
