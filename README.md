@@ -114,7 +114,8 @@ all users would also need "read for everyone, write for the owner" and an owner 
   from the `AppContainer`; no `Context` in a ViewModel.
 
 ## Tests and CI
-128 unit tests (27 of them Paparazzi screenshot tests) and 32 instrumented tests, all passing in CI.
+128 unit tests (27 of them Paparazzi screenshot tests) and 32 instrumented tests. The unit tests pass in CI.
+28 instrumented tests passed on an API 37 emulator in Android Studio, the 4 Firebase emulator tests in CI on API 34.
 
 - **Unit tests** (`app/src/test`): every ViewModel (Login, Sign up, list, details, new item, edit) with fakes
   and `kotlinx-coroutines-test`; `OfflineFirstItemRepository`'s sync rules (Room first, push with picture
@@ -139,7 +140,7 @@ all users would also need "read for everyone, write for the owner" and an owner 
 - **GitHub Actions:** `.github/workflows/android.yml` runs `assembleDebug` and `testDebugUnitTest` on every
   push and publishes the Paparazzi screenshots on the `screenshots` branch. CI has no `google-services.json`, so
   the app builds there in offline mode. The UI tests and the Firebase emulator tests run on your own emulator
-  (see below); all 32 passed on an API 34 emulator in CI before that emulator job was removed.
+  (see below); CI has no emulator job any more.
 
 ### Run the UI tests yourself
 Use an emulator or phone (API 26+, **English**, because the date and time pickers are found by their English

@@ -132,8 +132,8 @@ Entries 1 and 2 were caught by rereading the code before the first push; the oth
 ## 13 · An empty strip above the keyboard
 - **Generated:** `Modifier.padding(padding)` from the Scaffold, then `imePadding()`, on Login, Sign up, New item and Edit.
 - **Why wrong:** both contain the navigation bar's height, so it was added twice while the keyboard was open.
-- **Found by:** an AI review saw it on the A2 app (the strip cut off Save), then found the same code here. Not yet
-  looked at on a device in this app.
+- **Found by:** an AI review saw it on the A2 app (the strip cut off Save), then found the same code here. After the fix
+  the four forms were looked at with the keyboard open on an API 37 emulator: no strip.
 - **Fix:** `.consumeWindowInsets(padding)` after `.padding(padding)` on the four screens.
 - **Rule:** look at every form with the keyboard open.
 
