@@ -125,6 +125,8 @@ class LostFoundFlowTest {
         assertTrue(currentRouteIs<ItemList>())
         for (item in items()) {
             row(item).assertIsDisplayed()
+            // The row does not say "Returned" to TalkBack; only the checkbox tells the status.
+            compose.onNode(rowMatcher(item) and hasText(str(R.string.returned))).assertDoesNotExist()
             compose.onNode(
                 hasTestTag(TestTags.LIST_PICTURE) and hasAnySibling(hasText(item.title)),
                 useUnmergedTree = true,

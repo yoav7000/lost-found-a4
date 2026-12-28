@@ -40,7 +40,11 @@ import com.example.lostfound.ui.common.OfflineNotice
 import com.example.lostfound.ui.common.TestTags
 import com.example.lostfound.ui.common.message
 
-/** The layout shared by Login and Sign up: the app's picture, a heading, the offline notice, then [content]. */
+/**
+ * The layout shared by Login and Sign up: the app's picture, a heading, the offline notice, then [content].
+ * [modifier] holds the Scaffold's padding and must also consume it (consumeWindowInsets), or the
+ * navigation bar's height is added twice while the keyboard is open.
+ */
 @Composable
 fun AuthLayout(
     heading: String,

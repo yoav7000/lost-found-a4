@@ -114,4 +114,34 @@ Entries 1 and 2 were caught by rereading the code before the first push; the oth
 - **Fix:** the folder is `res/values-iw`, and `HebrewTest` passes.
 - **Rule:** open the app once in every language it claims to support.
 
+## 11 · The UI tests could not run on a new emulator
+- **Generated:** Espresso 3.6.1 in `gradle/libs.versions.toml`.
+- **Why wrong:** it calls an Android method that is gone in API 37 (`InputManager.getInstance`), so tests that tap or
+  type fail there before the app is checked. They had passed on API 34.
+- **Found by:** an AI review that ran our A2 app's tests on an API 37 emulator; this app had the same version.
+- **Fix:** Espresso 3.7.0 (core and intents), with test runner 1.7.0 and ext-junit 1.3.0.
+- **Rule:** run the UI tests on the emulator you will demo on, not only on an older one.
+
+## 12 · The README named a JDK that a new Android Studio does not have
+- **Generated:** "JDK 17 (the one bundled with Android Studio is fine)".
+- **Why wrong:** newer Android Studio versions bundle JDK 25, which Gradle 8.11.1 cannot run on, so the first sync fails.
+- **Found by:** the same AI review, opening the A2 project in Android Studio.
+- **Fix:** the README says to choose JDK 21 and where.
+- **Rule:** follow the README on a clean computer before submitting.
+
+## 13 · An empty strip above the keyboard
+- **Generated:** `Modifier.padding(padding)` from the Scaffold, then `imePadding()`, on Login, Sign up, New item and Edit.
+- **Why wrong:** both contain the navigation bar's height, so it was added twice while the keyboard was open.
+- **Found by:** an AI review saw it on the A2 app (the strip cut off Save), then found the same code here. Not yet
+  looked at on a device in this app.
+- **Fix:** `.consumeWindowInsets(padding)` after `.padding(padding)` on the four screens.
+- **Rule:** look at every form with the keyboard open.
+
+## 14 · TalkBack text says "Returned" on every row
+- **Generated:** the "Returned" caption under the list's checkbox was an ordinary `Text` inside a clickable card.
+- **Why wrong:** the card joins its texts into one spoken description, so every item is read out as "Returned".
+- **Found by:** an AI review of the A2 app; the same code was here. Not tried with TalkBack.
+- **Fix:** `clearAndSetSemantics {}` on the caption; `LostFoundFlowTest` checks the row's text.
+- **Rule:** check what the texts in a clickable card say when they are read as one sentence.
+
 _Students: add your own entries here._

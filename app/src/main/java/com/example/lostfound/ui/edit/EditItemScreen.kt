@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,7 +85,7 @@ fun EditItemScreen(
                 form = state.form,
                 onEvent = { onEvent(EditItemEvent.Form(it)) },
                 onPickPicture = onPickPicture,
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(padding).consumeWindowInsets(padding),
                 showReturned = true,
                 onDeleteClick = { onEvent(EditItemEvent.DeleteClicked) },
             )

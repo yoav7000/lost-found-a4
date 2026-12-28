@@ -32,7 +32,9 @@ and returned checkbox, edit with update and delete, every field editable (the id
 light and dark.
 
 ## Requirements
-- Android Studio (current stable) with JDK 17 (the one bundled with Android Studio is fine).
+- Android Studio (current stable). Gradle 8.11.1 needs JDK 17 to 23. Newer Android Studio versions bundle JDK 25, and
+  the first sync then fails with "Incompatible Gradle JVM version". Choose JDK 21 (17 works too) in **Settings ›
+  Build, Execution, Deployment › Build Tools › Gradle › Gradle JDK** and sync again.
 - An emulator or phone on **Android 8.0 (API 26) or newer**. The photo picker needs Android 11+ or Google
   Play services (an emulator image "with Google APIs" or "Google Play" has it).
 

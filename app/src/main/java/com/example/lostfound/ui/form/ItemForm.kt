@@ -63,7 +63,8 @@ import com.example.lostfound.ui.common.message
  * The form shared by New item and Edit item. Stateless: it shows [form] and sends every change through
  * [onEvent]. [onPickPicture] asks the Route to open the photo picker; the picked picture comes back as
  * [ItemFormEvent.PicturePicked]. [showReturned] adds the returned checkbox and [onDeleteClick] the Delete
- * button (Edit only).
+ * button (Edit only). [modifier] holds the Scaffold's padding and must also consume it (consumeWindowInsets), or the
+ * navigation bar's height is added twice while the keyboard is open.
  *
  * Whether a picker is open is only this composable's business (it is not data and not a message), so it is
  * kept here with rememberSaveable; the picked value goes to the ViewModel as an event.
