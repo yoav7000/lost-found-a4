@@ -4,9 +4,11 @@ import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -101,6 +103,31 @@ class PagingAndRestartTest {
             swipes++
         }
         compose.onNode(oldest).assertIsDisplayed()
+    }
+
+    @Test
+    fun aNewItemIsVisibleAtTheTopOfALongList() {
+        val container = TestApp.freshContainer()
+        runBlocking {
+            container.authRepository.signUp(TestApp.EMAIL, TestApp.PASSWORD)
+            val uid = container.authRepository.currentUser.value!!.uid
+            container.database.itemDao().insertAll((1..ITEMS).map { seeded(uid, it) })
+        }
+        showList()
+        waitForNode(hasTestTag(TestTags.ITEM_ROW) and hasText(title(ITEMS)))
+
+        // Another screen covers the list while the item is saved, as with New item.
+        compose.onNode(hasContentDescription(TestApp.context.getString(R.string.add_item))).performClick()
+        waitForNode(hasTestTag(TestTags.FIELD_TITLE))
+        runBlocking {
+            container.itemRepository.add(
+                ItemFields("Just reported", "LF-NEW", "", "", LocalDate.of(2026, 12, 22), LocalTime.of(11, 0)),
+            )
+        }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        waitForNode(hasTestTag(TestTags.ITEM_ROW) and hasText("Just reported"))
+        compose.onNode(hasTestTag(TestTags.ITEM_ROW) and hasText("Just reported")).assertIsDisplayed()
     }
 
     private fun title(n: Int) = "Seeded item %03d".format(n)

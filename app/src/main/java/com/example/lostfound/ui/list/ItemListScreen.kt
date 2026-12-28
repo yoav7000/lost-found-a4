@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +58,7 @@ import com.example.lostfound.ui.common.ItemPicture
 import com.example.lostfound.ui.common.OfflineNotice
 import com.example.lostfound.ui.common.SyncErrorCard
 import com.example.lostfound.ui.common.TestTags
+import com.example.lostfound.ui.common.timeText
 import com.example.lostfound.ui.theme.LostFoundTheme
 import kotlinx.coroutines.flow.flowOf
 
@@ -264,7 +266,7 @@ private fun ItemRow(
                     text = stringResource(
                         R.string.item_when_label,
                         DateTimeText.date(item.date),
-                        DateTimeText.time(item.time),
+                        timeText(item.time),
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -283,6 +285,8 @@ private fun ItemRow(
                     text = stringResource(R.string.returned),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Not for TalkBack: the card would read "Returned" for every item. The checkbox says it.
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
         }

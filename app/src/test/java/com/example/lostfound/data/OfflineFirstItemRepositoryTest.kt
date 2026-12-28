@@ -10,10 +10,13 @@ import com.example.lostfound.testing.TempFilePictureStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -58,7 +61,7 @@ class OfflineFirstItemRepositoryTest {
      * The repository's background scope runs on the test scheduler, so advanceUntilIdle() runs its syncs.
      * (Not backgroundScope: advanceUntilIdle() does not wait for backgroundScope's work.)
      */
-    private fun TestScope.repository(): OfflineFirstItemRepository {
+    private fun TestScope.repository(pictureRemote: PictureRemoteStore = this@OfflineFirstItemRepositoryTest.pictureRemote): OfflineFirstItemRepository {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scope = CoroutineScope(SupervisorJob() + dispatcher).also { scopes += it }
         return OfflineFirstItemRepository(
@@ -367,5 +370,187 @@ class OfflineFirstItemRepositoryTest {
         val failure = runCatching { repository.add(scarf) }.exceptionOrNull()
         assertTrue(failure is IllegalStateException)
         assertTrue(dao.all.isEmpty())
+    }
+
+    // ---- Two phones, slow networks, sessions that change ----
+
+    @Test
+    fun aChangeSentLateByAnotherPhoneStillArrives() = runTest {
+        val user = signUp()
+        val repository = repository()
+        repository.add(scarf) // changed at 1000, sent and pulled back
+        advanceUntilIdle()
+        repository.refresh()
+        advanceUntilIdle()
+
+        // Another phone made this item at 500 while it was offline, and could send it only now.
+        remote.delegate.upsert(
+            user.uid,
+            RemoteItem("remote-1", "LF-3001", "Green umbrella", "", "", "2026-12-20", "08:30", false, null, 500, 500),
+        )
+        repository.refresh()
+        advanceUntilIdle()
+
+        assertEquals(setOf("Red scarf", "Green umbrella"), repository.items.first().map { it.title }.toSet())
+    }
+
+    @Test
+    fun theNewerChangeWinsEvenWhenTheOlderOneIsSentLater() = runTest {
+        val user = signUp()
+        val repository = repository()
+        val key = repository.add(scarf).key
+        advanceUntilIdle()
+
+        // This phone is offline and edits at 2000; another phone edits the same item at 3000.
+        remote.failure = SyncError.Network
+        now = 2_000L
+        repository.update(key, scarf.copy(title = "Edited here first"))
+        advanceUntilIdle()
+        val doc = remote.delegate.documentsOf(user.uid).single()
+        remote.delegate.upsert(user.uid, doc.copy(title = "Edited there later", updatedAt = 3_000))
+
+        remote.failure = null
+        repository.refresh()
+        advanceUntilIdle()
+        assertEquals("Edited there later", repository.item(key).first()!!.title)
+        assertEquals("Edited there later", remote.delegate.documentsOf(user.uid).single().title)
+
+        // The other way round: this phone's change is the newer one, so it is kept and sent.
+        now = 4_000L
+        repository.update(key, scarf.copy(title = "Edited here last"))
+        advanceUntilIdle()
+        assertEquals("Edited here last", repository.item(key).first()!!.title)
+        assertEquals("Edited here last", remote.delegate.documentsOf(user.uid).single().title)
+    }
+
+    @Test
+    fun anEditMadeWhileAPulledPictureDownloadsIsNotLost() = runTest {
+        val user = signUp()
+        val umbrella = RemoteItem("remote-1", "LF-3001", "Green umbrella", "", "", "2026-12-20", "08:30", false, null, 500, 500)
+        remote.delegate.upsert(user.uid, umbrella)
+        val repository = repository(SlowDownloads(pictureRemote, millis = 5_000))
+        advanceUntilIdle()
+        val item = repository.items.first().single()
+
+        val url = pictureRemote.upload(user.uid, "remote-1", pictures.save("new photo".toByteArray()))
+        remote.delegate.upsert(user.uid, umbrella.copy(pictureUrl = url, updatedAt = 600))
+        repository.refresh()
+        advanceTimeBy(1_000) // the picture is still downloading
+        now = 2_000L
+        assertTrue(repository.update(item.key, item.toFields().copy(title = "Edited meanwhile")))
+        advanceUntilIdle()
+
+        assertEquals("Edited meanwhile", repository.item(item.key).first()!!.title)
+        assertEquals("Edited meanwhile", remote.delegate.documentsOf(user.uid).single().title)
+    }
+
+    @Test
+    fun manySlowPicturesDoNotRunIntoTheTimeout() = runTest {
+        val user = signUp()
+        for (n in 1..3) {
+            val url = pictureRemote.upload(user.uid, "remote-$n", pictures.save("photo $n".toByteArray()))
+            remote.delegate.upsert(
+                user.uid,
+                RemoteItem("remote-$n", "LF-$n", "Item $n", "", "", "2026-12-20", "08:30", false, url, 500L + n, 500L + n),
+            )
+        }
+        val repository = repository(SlowDownloads(pictureRemote, millis = 20_000)) // 60 s together
+        advanceUntilIdle()
+
+        assertEquals(SyncStatus(), repository.syncStatus.value)
+        assertEquals(3, repository.items.first().count { pictures.exists(it.pictureLocalPath) })
+    }
+
+    @Test
+    fun aPictureThatIsRefusedDoesNotStopTheOtherItems() = runTest {
+        val user = signUp()
+        val refusing = object : PictureRemoteStore by pictureRemote {
+            override suspend fun upload(ownerUid: String, remoteId: String, localPath: String): String =
+                throw RemoteException(SyncError.PermissionDenied)
+        }
+        val repository = repository(refusing)
+        val withPicture = repository.add(scarf.copy(picture = repository.importPicture("content://picker/a.jpg")))
+        val without = repository.add(scarf.copy(title = "Keys", id = "LF-9"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("Keys"), remote.delegate.documentsOf(user.uid).map { it.title })
+        assertFalse(row(without.key).needsSync)
+        assertTrue(row(withPicture.key).needsSync)
+        assertEquals(SyncError.PermissionDenied, repository.syncStatus.value.error)
+    }
+
+    @Test
+    fun savingAFormKeepsThePictureThatASyncReplacedMeanwhile() = runTest {
+        val user = signUp()
+        val repository = repository()
+        val added = repository.add(scarf.copy(picture = repository.importPicture("content://picker/old.jpg")))
+        advanceUntilIdle()
+        val openForm = repository.item(added.key).first()!!.toFields() // Edit is open, with the old picture
+
+        val doc = remote.delegate.documentsOf(user.uid).single()
+        val url = pictureRemote.upload(user.uid, doc.remoteId, pictures.save("new photo".toByteArray()))
+        remote.delegate.upsert(user.uid, doc.copy(pictureUrl = url, updatedAt = 5_000))
+        repository.refresh()
+        advanceUntilIdle()
+
+        now = 6_000L
+        repository.update(added.key, openForm.copy(title = "Scarf"))
+        advanceUntilIdle()
+
+        val item = repository.item(added.key).first()!!
+        assertEquals("Scarf", item.title)
+        assertArrayEquals("new photo".toByteArray(), pictures.bytesOf(item.pictureLocalPath!!))
+        assertEquals(SyncStatus(), repository.syncStatus.value)
+        assertFalse(row(added.key).needsSync)
+    }
+
+    @Test
+    fun deletingAnItemRemovesAPictureWhoseUploadWasCutOff() = runTest {
+        val user = signUp()
+        val cutOff = object : PictureRemoteStore by pictureRemote {
+            override suspend fun upload(ownerUid: String, remoteId: String, localPath: String): String {
+                pictureRemote.upload(ownerUid, remoteId, localPath)
+                awaitCancellation() // the file arrived, the answer did not
+            }
+        }
+        val repository = repository(cutOff)
+        val added = repository.add(scarf.copy(picture = repository.importPicture("content://picker/a.jpg")))
+        advanceUntilIdle()
+        val remoteId = row(added.key).remoteId
+        assertTrue(pictureRemote.has(user.uid, remoteId))
+
+        repository.delete(added.key)
+        advanceUntilIdle()
+
+        assertTrue(dao.all.isEmpty())
+        assertFalse(pictureRemote.has(user.uid, remoteId))
+    }
+
+    @Test
+    fun anotherUsersItemCannotBeOpenedOrChangedByItsKey() = runTest {
+        val repository = repository()
+        signUp("first@example.com")
+        val key = repository.add(scarf).key
+        advanceUntilIdle()
+        auth.signOut()
+        assertNull(repository.item(key).first())
+
+        signUp("second@example.com")
+        assertNull(repository.item(key).first())
+        assertFalse(repository.update(key, scarf.copy(title = "Not yours")))
+        repository.setReturned(key, true)
+        assertFalse(repository.delete(key))
+
+        assertEquals("Red scarf", row(key).title)
+        assertFalse(row(key).isReturned)
+        assertFalse(row(key).isDeleted)
+    }
+}
+
+/** A picture store whose downloads take [millis], like a slow network. */
+private class SlowDownloads(private val store: PictureRemoteStore, private val millis: Long) : PictureRemoteStore by store {
+    override suspend fun download(ownerUid: String, remoteId: String): ByteArray {
+        delay(millis)
+        return store.download(ownerUid, remoteId)
     }
 }

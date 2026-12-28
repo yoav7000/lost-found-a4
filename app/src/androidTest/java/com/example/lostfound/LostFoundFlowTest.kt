@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isRoot
@@ -124,6 +126,8 @@ class LostFoundFlowTest {
         assertTrue(currentRouteIs<ItemList>())
         for (item in items()) {
             row(item).assertIsDisplayed()
+            // The row does not say "Returned" to TalkBack; only the checkbox tells the status.
+            compose.onNode(rowMatcher(item) and hasText(str(R.string.returned))).assertDoesNotExist()
             compose.onNode(
                 hasTestTag(TestTags.LIST_PICTURE) and hasAnySibling(hasText(item.title)),
                 useUnmergedTree = true,
@@ -172,7 +176,7 @@ class LostFoundFlowTest {
             compose.onNode(hasText(item.phone)).assertIsDisplayed()
             compose.onNode(hasText(item.location)).assertIsDisplayed()
             compose.onNode(hasText(DateTimeText.date(item.date))).performScrollTo().assertIsDisplayed()
-            compose.onNode(hasText(DateTimeText.time(item.time))).performScrollTo().assertIsDisplayed()
+            compose.onNode(hasText(timeOf(item))).performScrollTo().assertIsDisplayed()
 
             pressBack()
             waitForScreenGone(R.string.details_title)
@@ -332,7 +336,7 @@ class LostFoundFlowTest {
         compose.onNode(hasText("Main entrance")).assertIsDisplayed()
         waitForNode(hasTestTag(TestTags.DETAILS_STATUS) and hasText(str(R.string.returned)))
         compose.onNode(hasText(DateTimeText.date(newDay))).performScrollTo().assertIsDisplayed()
-        compose.onNode(hasText(DateTimeText.time(updated.time))).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText(timeOf(updated))).performScrollTo().assertIsDisplayed()
         waitForNode(pictureShowing(TestTags.DETAILS_PICTURE, newPicture), unmerged = true)
 
         // The top bar's back arrow returns to the list, which shows the new values too.
@@ -369,6 +373,8 @@ class LostFoundFlowTest {
         waitForScreenGone(R.string.details_title)
         assertTrue(currentRouteIs<ItemList>())
         compose.runOnIdle { assertNull(navController.previousBackStackEntry) } // nothing left under the list
+        // Nothing in the app takes the next Back either, so Android leaves the app.
+        compose.runOnIdle { assertFalse(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
         assertNull(items().firstOrNull { it.key == card.key })
         compose.waitUntil(TIMEOUT) { compose.onAllNodesWithTag(TestTags.ITEM_ROW).fetchSemanticsNodes().size == 2 }
         compose.onNode(hasTestTag(TestTags.ITEM_ROW) and hasText(card.title)).assertDoesNotExist()
@@ -481,9 +487,16 @@ class LostFoundFlowTest {
         compose.onNode(hasText(str(R.string.ok)) and hasClickAction()).performClick()
     }
 
+    /** The item's time as the app shows it, in the phone's 12 or 24 hour setting. */
+    private fun timeOf(item: LostItem): String =
+        DateTimeText.time(item.time, is24Hour = DateFormat.is24HourFormat(TestApp.context))
+
+    // The pickers are opened by a tap on the field itself. That also moves the focus there, so the keyboard of
+    // the text field before it does not come back and move the form under the next tap.
+
     /** Opens the date field's picker, taps [day] in the month it shows, and confirms with OK. */
     private fun pickDate(day: LocalDate) {
-        compose.onNode(hasTestTag(TestTags.PICK_DATE)).performScrollTo().performClick()
+        field(TestTags.FIELD_DATE).performClick()
         // Each day of the month grid reads as its full date, for example "Tuesday, December 1, 2026".
         val label = day.format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US))
         val dayNode = (hasText(label, substring = true) or hasContentDescription(label, substring = true)) and hasClickAction()
@@ -495,7 +508,7 @@ class LostFoundFlowTest {
 
     /** Opens the time field's picker, taps [hour] then [minute] on the clock dial, and confirms with OK. */
     private fun pickTime(hour: Int, minute: Int) {
-        compose.onNode(hasTestTag(TestTags.PICK_TIME)).performScrollTo().performClick()
+        field(TestTags.FIELD_TIME).performClick()
         waitForScreen(R.string.select_time)
         // The dial's numbers read as "9 o'clock" (or "9 hours" on a 24-hour phone) and "30 minutes".
         tapDialNumber(hour)
@@ -509,7 +522,8 @@ class LostFoundFlowTest {
         waitOrDump(matcher)
         // A real touch on the number, which the dial turns into an angle. The number's semantic click action
         // picked the wrong number on the CI emulator (7 gave 5, 9 gave 6), so it is not used.
-        compose.onNode(matcher).performClick()
+        // The last match is the one on the dial: at 11:09 the time above the dial also reads "9 minutes".
+        compose.onAllNodes(matcher).onLast().performClick()
         compose.waitForIdle()
     }
 

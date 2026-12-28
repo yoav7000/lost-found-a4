@@ -13,7 +13,9 @@ service cloud.firestore {
       // A delete in the app writes isDeleted: true (a tombstone), so other phones of the user learn about it.
       allow create, update: if isOwner(uid)
         && request.resource.data.updatedAt is int
-        && request.resource.data.isDeleted is bool;
+        && request.resource.data.isDeleted is bool
+        // The server's own time, so a phone can't fake when a change arrived.
+        && request.resource.data.syncedAt == request.time;
       allow delete: if isOwner(uid);
     }
 

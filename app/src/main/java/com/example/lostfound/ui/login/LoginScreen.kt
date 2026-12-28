@@ -1,6 +1,7 @@
 package com.example.lostfound.ui.login
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +63,7 @@ fun LoginScreen(
         AuthLayout(
             heading = stringResource(R.string.login_heading),
             offlineMode = state.offlineMode,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             EmailField(state.email, { onEvent(LoginEvent.EmailChanged(it)) }, state.emailError, enabled)
             PasswordField(

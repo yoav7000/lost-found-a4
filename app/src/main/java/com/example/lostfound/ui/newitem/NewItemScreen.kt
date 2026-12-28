@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -62,7 +63,12 @@ fun NewItemScreen(
         modifier = modifier,
         topBar = { BackTopAppBar(title = stringResource(R.string.new_item_title), onBack = onBack) },
     ) { padding ->
-        ItemForm(form = state, onEvent = onEvent, onPickPicture = onPickPicture, modifier = Modifier.padding(padding))
+        ItemForm(
+            form = state,
+            onEvent = onEvent,
+            onPickPicture = onPickPicture,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+        )
     }
     if (state.step == FormStep.Saved) {
         SavedDialog(

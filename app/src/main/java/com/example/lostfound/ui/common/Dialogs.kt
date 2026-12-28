@@ -1,6 +1,8 @@
 package com.example.lostfound.ui.common
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.DialogProperties
 import com.example.lostfound.R
 import java.time.Instant
 import java.time.LocalDate
@@ -70,6 +73,7 @@ fun ConfirmDeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> U
 /**
  * Material 3 date picker in its dialog. The picker works in UTC milliseconds at the start of the day, so
  * the date is converted with UTC both ways; the phone's own time zone never shifts the day.
+ * It scrolls, because the whole month is taller than a phone in landscape.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,13 +98,15 @@ fun ItemDatePickerDialog(initial: LocalDate?, onConfirm: (LocalDate) -> Unit, on
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     ) {
-        DatePicker(state = state)
+        DatePicker(state = state, modifier = Modifier.verticalScroll(rememberScrollState()))
     }
 }
 
 /**
  * Material 3 time picker (the clock dial) in an AlertDialog, as in the Compose docs: Material 3 1.3 has no
- * time picker dialog of its own. 12 or 24 hours follows the phone's setting.
+ * time picker dialog of its own. 12 or 24 hours follows the phone's setting. It scrolls when the phone is too
+ * short for the dial (landscape), and may be wider than an ordinary dialog: in landscape the picker puts the
+ * dial next to the time, and the default width would crush it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,7 +120,8 @@ fun ItemTimePickerDialog(initial: LocalTime?, onConfirm: (LocalTime) -> Unit, on
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.select_time)) },
-        text = { TimePicker(state = state) },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        text = { TimePicker(state = state, modifier = Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) }) {
                 Text(stringResource(R.string.ok))

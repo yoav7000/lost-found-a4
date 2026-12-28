@@ -23,7 +23,6 @@
     <string name="field_phone">טלפון ליצירת קשר</string>
     <string name="field_location">מיקום (איפה אבד או נמצא)</string>
     <string name="field_location_short">מיקום</string>
-    <string name="field_status">סטטוס</string>
     <string name="error_required">שדה חובה</string>
     <string name="error_id_taken">פריט אחר כבר משתמש במזהה הזה</string>
     <string name="not_given">לא צוין</string>
@@ -47,7 +46,7 @@
     <string name="sync_now">סנכרון עכשיו</string>
     <string name="sign_out">התנתקות</string>
     <string name="offline_title">מצב לא מקוון: Firebase לא הוגדר</string>
-    <string name="offline_message">החשבון והפריטים נשמרים בטלפון הזה בלבד. ההוראות לחיבור Firebase נמצאות ב-README.</string>
+    <string name="offline_message">הפריטים נשמרים בטלפון הזה בלבד. אחרי הפעלה מחדש של האפליקציה יש להירשם שוב עם אותו אימייל כדי לראות אותם. ההוראות לחיבור Firebase נמצאות ב-README.</string>
     <string name="dismiss">סגירה</string>
     <string name="retry">ניסיון חוזר</string>
     <string name="sync_error_network">אין חיבור לשרת. הפריטים שמורים בטלפון ויסונכרנו מאוחר יותר.</string>

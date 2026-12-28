@@ -32,7 +32,9 @@ and returned checkbox, edit with update and delete, every field editable (the id
 light and dark.
 
 ## Requirements
-- Android Studio (current stable) with JDK 17 (the one bundled with Android Studio is fine).
+- Android Studio (current stable). Gradle 8.11.1 needs JDK 17 to 23. Newer Android Studio versions bundle JDK 25, and
+  the first sync then fails with "Incompatible Gradle JVM version". Choose JDK 21 (17 works too) in **Settings ›
+  Build, Execution, Deployment › Build Tools › Gradle › Gradle JDK** and sync again.
 - An emulator or phone on **Android 8.0 (API 26) or newer**. The photo picker needs Android 11+ or Google
   Play services (an emulator image "with Google APIs" or "Google Play" has it).
 
@@ -71,7 +73,8 @@ Do this once, in your own Firebase project. Nothing from it goes into git.
    [`firestore.rules`](firestore.rules) and **Publish**.
 6. **Storage.** **Build › Storage › Get started**. New projects need the **Blaze** (pay-as-you-go) plan for
    a Storage bucket; it has a free monthly quota, which a course project stays far below, but Google asks for
-   a billing account. Pick the same location, then the **Rules** tab: replace them with
+   a billing account. Without a bucket, items without a picture still sync, but items with a new picture stay
+   on the phone and the list shows "Sync failed". Pick the same location, then the **Rules** tab: replace them with
    [`storage.rules`](storage.rules) and **Publish**.
 7. **Rebuild.** In Android Studio, **File › Sync Project with Gradle Files**, then **Run ▶**. The build now
    applies the google-services plugin and `BuildConfig.FIREBASE_CONFIGURED` is true; the offline notice is gone.
@@ -95,9 +98,9 @@ all users would also need "read for everyone, write for the owner" and an owner 
 ## How it's built
 - **Room first.** The screens read only from Room through `ItemRepository`. Add, edit, returned and delete
   are written to Room at once (`needsSync = true`), so the UI never waits for the network. The repository
-  then syncs in the background: it uploads new pictures, writes the Firestore documents, then pulls the
-  documents changed since the last pull (other phones' changes, deletes as `isDeleted` tombstones) into Room.
-  The newer `updatedAt` wins. Sync errors are state: the list shows a message with Retry and Dismiss.
+  then syncs in the background: it pulls the documents that reached Firestore since the last pull (other
+  phones' changes, deletes as `isDeleted` tombstones; `syncedAt` is the server's time) into Room, then uploads
+  new pictures and writes the waiting documents. The newer `updatedAt` wins. Sync errors are state: the list shows a message with Retry and Dismiss.
 - **Pages.** `Pager(PagingConfig(pageSize = 20)) { dao.pagingSource(uid) }`; Room invalidates the source
   after every change, so the list updates by itself.
 - **Pictures.** The photo picker's uri is copied right away into `filesDir/pictures` (scaled to 1280 px,
@@ -111,12 +114,13 @@ all users would also need "read for everyone, write for the owner" and an owner 
   from the `AppContainer`; no `Context` in a ViewModel.
 
 ## Tests and CI
-118 unit tests (27 of them Paparazzi screenshot tests) and 26 instrumented tests, all passing in CI.
+128 unit tests (27 of them Paparazzi screenshot tests) and 32 instrumented tests. The unit tests pass in CI.
+28 instrumented tests passed on an API 37 emulator in Android Studio, the 4 Firebase emulator tests in CI on API 34.
 
 - **Unit tests** (`app/src/test`): every ViewModel (Login, Sign up, list, details, new item, edit) with fakes
   and `kotlinx-coroutines-test`; `OfflineFirstItemRepository`'s sync rules (Room first, push with picture
-  upload, edits, tombstones, pull from another phone with the picture download, errors and timeout, one
-  user's items only, pages) on a fake DAO with the in-memory stand-ins; validation; routes; the saved form.
+  upload, edits, tombstones, pull from another phone with the picture download, the newer change wins, errors and
+  timeouts, one user's items only, pages) on a fake DAO with the in-memory stand-ins; validation; routes; the saved form.
 - **Paparazzi** (`ScreenshotTest.kt`): every stateless screen in light and dark, including Login, Sign up,
   errors, progress states, the list with pictures (Coil's placeholder stands in for the photos), the first
   page loading, loading more, the sync error and the offline notice.
@@ -126,16 +130,17 @@ all users would also need "read for everyone, write for the owner" and an owner 
   `LostFoundFlowTest` (list, "+" with every field, date, time and a picture, the saved dialog, the item with
   its picture in the list and uploaded, details, edit every field and change the picture, delete, the
   returned checkbox, back navigation), `PagingAndRestartTest` (items and pictures survive a restart; 100
-  items load in more than one page), `ItemDaoTest` (Room queries), `MainActivityTest` (Login or list at start).
+  items load in more than one page; a new item is visible at the top), `ItemDaoTest` (Room queries),
+  `MainActivityTest` (Login or list at start; Login when the session ends; the pickers in landscape), `HebrewTest` (the Hebrew texts).
 - **Firebase emulator tests** (`FirebaseEmulatorTest`): the app's real Firebase classes against the
   [Firebase Local Emulator Suite](https://firebase.google.com/docs/emulator-suite) (Auth, Firestore, Storage)
   with the committed `firestore.rules` and `storage.rules`, for a demo project that needs no account: sign up,
   sign out, wrong and right password; an item with its picture written by one "phone", found in Firestore and
-  Storage, pulled with its picture by a second "phone", then deleted; and another user refused by the rules.
+  Storage, pulled with its picture by a second "phone", its picture replaced, then deleted; a change sent late; and another user refused by the rules.
 - **GitHub Actions:** `.github/workflows/android.yml` runs `assembleDebug` and `testDebugUnitTest` on every
   push and publishes the Paparazzi screenshots on the `screenshots` branch. CI has no `google-services.json`, so
   the app builds there in offline mode. The UI tests and the Firebase emulator tests run on your own emulator
-  (see below); all 26 passed on an API 34 emulator in CI before that emulator job was removed.
+  (see below); CI has no emulator job any more.
 
 ### Run the UI tests yourself
 Use an emulator or phone (API 26+, **English**, because the date and time pickers are found by their English

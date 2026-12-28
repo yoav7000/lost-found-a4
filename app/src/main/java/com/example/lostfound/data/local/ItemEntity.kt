@@ -46,7 +46,7 @@ data class ItemEntity(
     val isDeleted: Boolean = false,
 )
 
-/** How far the user's items were pulled from Firestore: the newest updatedAt seen. */
+/** How far the user's items were pulled from Firestore: the newest syncedAt (server time) seen. */
 @Entity(tableName = "sync_marks")
 data class SyncMarkEntity(
     @PrimaryKey val ownerUid: String,

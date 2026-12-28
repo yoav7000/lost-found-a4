@@ -98,7 +98,7 @@ Database `lost-found.db`, version 1, schema exported to `app/schemas`.
 | pictureNeedsUpload | Boolean | A new picture not yet in Storage. |
 | isDeleted | Boolean | Deleted here, waiting to be deleted online; hidden from every screen. |
 
-`sync_marks` (`SyncMarkEntity`): `ownerUid` (key), `lastPulledAt` (the newest `updatedAt` pulled so far).
+`sync_marks` (`SyncMarkEntity`): `ownerUid` (key), `lastPulledAt` (the newest `syncedAt` pulled so far).
 
 `ItemDao`: a `PagingSource<Int, ItemEntity>` for the list (owner's items, not deleted, newest first), a
 `Flow` of all the owner's items (for id validation), a `Flow` of one item by key, the items waiting for sync,
@@ -110,7 +110,8 @@ insert, update, mark synced (only if `updatedAt` has not changed meanwhile), del
 id: "LF-1001", title: "Black umbrella", phone: "050-123-4567", location: "Library, 2nd floor",
 date: "2026-12-10", time: "09:15", isReturned: false,
 pictureUrl: "https://firebasestorage.googleapis.com/..." or "",
-createdAt: 1766000000000, updatedAt: 1766000000000, isDeleted: false
+createdAt: 1766000000000, updatedAt: 1766000000000, isDeleted: false,
+syncedAt: <the server's time of this write>
 ```
 A delete writes `isDeleted: true` (a tombstone) so other phones of the same user learn about it.
 
@@ -126,15 +127,17 @@ A user sees only their own reports. Storage also limits uploads to images under 
    screens update at once, even without a network.
 2. After each change, after login and on "Sync now", the repository syncs in an application-wide coroutine
    scope on `Dispatchers.IO`, one sync at a time (a `Mutex`):
-   - **Push**: each waiting item of the user: upload its picture if `pictureNeedsUpload`, write the
-     Firestore document, then clear the flags (only if the item has not changed meanwhile). A deleted item
-     writes a tombstone, deletes its picture from Storage, and its row is removed.
-   - **Pull**: Firestore documents with `updatedAt > lastPulledAt`. New or changed documents are written
-     into Room and their pictures downloaded into app storage; a tombstone deletes the local row. A local
-     change that is still waiting and is newer than the document wins.
-3. While a sync runs the list shows a thin progress bar. A failure (no network, permission denied, timeout
-   after 30 s) keeps the local data and shows a message on the list with Retry and Dismiss; the waiting
-   changes are sent on the next sync.
+   - **Pull** first: Firestore documents with `syncedAt > lastPulledAt`, asked from the server. `syncedAt` is
+     the server's time when it stored the document, so a change made offline and sent late is not missed. New
+     or changed documents are written into Room and their pictures downloaded into app storage; a tombstone
+     deletes the local row. A local change that is still waiting and is newer (`updatedAt`) wins.
+   - **Push**: each item still waiting: upload its picture if `pictureNeedsUpload`, write the Firestore
+     document, then clear the flags (only if the item has not changed meanwhile). A deleted item writes a
+     tombstone, deletes its picture from Storage, and its row is removed. An item that the server refuses does
+     not stop the others.
+3. While a sync runs the list shows a thin progress bar. A failure (no network, permission denied, no answer
+   within 30 s for the query or for one item) keeps the local data and shows a message on the list with Retry
+   and Dismiss; the waiting changes are sent on the next sync.
 
 ### Pictures
 - New item and Edit item show the picture (or the placeholder) with "Add picture" / "Change picture",

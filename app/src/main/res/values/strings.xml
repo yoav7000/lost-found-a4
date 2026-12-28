@@ -23,7 +23,6 @@
     <string name="field_phone">Contact phone</string>
     <string name="field_location">Location (where it was lost or found)</string>
     <string name="field_location_short">Location</string>
-    <string name="field_status">Status</string>
     <string name="error_required">Required</string>
     <string name="error_id_taken">Another item already uses this id</string>
     <string name="not_given">Not given</string>
@@ -47,7 +46,7 @@
     <string name="sync_now">Sync now</string>
     <string name="sign_out">Sign out</string>
     <string name="offline_title">Offline mode: Firebase is not set up</string>
-    <string name="offline_message">Your account and items stay on this phone. See README to connect Firebase.</string>
+    <string name="offline_message">Items stay on this phone. After the app restarts, sign up again with the same email to see them. See README to connect Firebase.</string>
     <string name="dismiss">Dismiss</string>
     <string name="retry">Retry</string>
     <string name="sync_error_network">Couldn\'t reach the server. Your items are saved on this phone and will sync later.</string>
