@@ -23,7 +23,6 @@
     <string name="field_phone">Contact phone</string>
     <string name="field_location">Location (where it was lost or found)</string>
     <string name="field_location_short">Location</string>
-    <string name="field_status">Status</string>
     <string name="error_required">Required</string>
     <string name="error_id_taken">Another item already uses this id</string>
     <string name="not_given">Not given</string>

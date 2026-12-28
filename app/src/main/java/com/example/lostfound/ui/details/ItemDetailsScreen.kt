@@ -40,6 +40,7 @@ import com.example.lostfound.ui.common.BackTopAppBar
 import com.example.lostfound.ui.common.DateTimeText
 import com.example.lostfound.ui.common.ItemPicture
 import com.example.lostfound.ui.common.TestTags
+import com.example.lostfound.ui.common.timeText
 import com.example.lostfound.ui.theme.LostFoundTheme
 
 /** Stateful entry of the details screen. */
@@ -135,7 +136,7 @@ private fun DetailsContent(item: LostItem, onToggleReturned: () -> Unit, modifie
             HorizontalDivider()
             DetailRow(stringResource(R.string.field_date), DateTimeText.date(item.date))
             HorizontalDivider()
-            DetailRow(stringResource(R.string.field_time), DateTimeText.time(item.time))
+            DetailRow(stringResource(R.string.field_time), timeText(item.time))
         }
     }
 }

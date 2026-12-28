@@ -58,6 +58,7 @@ import com.example.lostfound.ui.common.ItemPicture
 import com.example.lostfound.ui.common.OfflineNotice
 import com.example.lostfound.ui.common.SyncErrorCard
 import com.example.lostfound.ui.common.TestTags
+import com.example.lostfound.ui.common.timeText
 import com.example.lostfound.ui.theme.LostFoundTheme
 import kotlinx.coroutines.flow.flowOf
 
@@ -265,7 +266,7 @@ private fun ItemRow(
                     text = stringResource(
                         R.string.item_when_label,
                         DateTimeText.date(item.date),
-                        DateTimeText.time(item.time),
+                        timeText(item.time),
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

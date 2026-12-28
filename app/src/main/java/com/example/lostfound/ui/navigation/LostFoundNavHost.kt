@@ -52,8 +52,6 @@ fun LostFoundNavHost(
         composable<Login> { entry ->
             LoginRoute(
                 viewModel = viewModel(factory = LoginViewModel.Factory),
-                // Not only while resumed: this comes from the state once, when the server answers. Skipping it
-                // would leave the user on a screen whose fields and buttons are disabled.
                 onSignedIn = { goToClearingEverything(ItemList) },
                 onSignUpClick = { entry.ifResumed { navController.navigate(SignUp) } },
             )
@@ -78,7 +76,7 @@ fun LostFoundNavHost(
             NewItemRoute(
                 viewModel = viewModel(factory = NewItemViewModel.Factory),
                 onBack = { entry.ifResumed { navController.popBackStack() } },
-                onDone = { entry.ifResumed { navController.popBackStack() } },
+                onDone = { navController.popBackStack<NewItem>(inclusive = true) },
             )
         }
         composable<ItemDetails> { entry ->
@@ -92,9 +90,9 @@ fun LostFoundNavHost(
             EditItemRoute(
                 viewModel = viewModel(factory = EditItemViewModel.Factory),
                 onBack = { entry.ifResumed { navController.popBackStack() } },
-                onSaved = { entry.ifResumed { navController.popBackStack() } },
+                onSaved = { navController.popBackStack<EditItem>(inclusive = true) },
                 // Details of a deleted item has nothing to show, so go straight back to the list.
-                onDeleted = { entry.ifResumed { navController.popBackStack(ItemList, inclusive = false) } },
+                onDeleted = { navController.popBackStack(ItemList, inclusive = false) },
             )
         }
     }
@@ -111,6 +109,10 @@ fun LostFoundNavHost(
 /**
  * Runs [block] only while this destination is the resumed one. A second tap during the screen change (for
  * example a double tap on back) would otherwise pop one screen too many.
+ *
+ * Only for taps. What comes from the state (onSignedIn, onDone, onSaved, onDeleted) is sent once, so skipping it
+ * would leave the user on a screen that can do nothing more. onDone and onSaved name the screen to pop, so they
+ * never pop another.
  */
 private inline fun NavBackStackEntry.ifResumed(block: () -> Unit) {
     if (lifecycle.currentState == Lifecycle.State.RESUMED) block()

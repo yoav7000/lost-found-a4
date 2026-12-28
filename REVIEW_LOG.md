@@ -144,4 +144,29 @@ Entries 1 and 2 were caught by rereading the code before the first push; the oth
 - **Fix:** `clearAndSetSemantics {}` on the caption; `LostFoundFlowTest` checks the row's text.
 - **Rule:** check what the texts in a clickable card say when they are read as one sentence.
 
+## 15 · The time picker was crushed in landscape
+- **Generated:** the Material `TimePicker` in an ordinary `AlertDialog`, and a date picker that does not scroll.
+- **Why wrong:** in landscape the picker puts the dial next to the time, which needs more width than an ordinary dialog
+  gets, so the dial shrank to a thin strip. The date picker is too tall there to reach the last weeks.
+- **Found by:** an AI review that rotated the emulator with the A3 app's pickers open; this app had the same code.
+- **Fix:** the time dialog uses `usePlatformDefaultWidth = false`, and both pickers scroll. `MainActivityTest` checks
+  both in landscape.
+- **Rule:** rotate the phone with every dialog open, not only with every screen open.
+
+## 16 · Times ignored the phone's 12 or 24 hour setting
+- **Generated:** `ofLocalizedTime(FormatStyle.SHORT)` for every time shown.
+- **Why wrong:** it follows the language only, while the picker follows the phone's setting: an English phone set to 24
+  hours picks 13:40 and then shows 1:40 PM.
+- **Found by:** an AI code review of the A3 app; the same code was here.
+- **Fix:** `timeText()` reads the same setting as the picker; `DateTimeTextTest` checks both formats.
+- **Rule:** when two parts of a screen show the same value, they get its format from the same place.
+
+## 17 · Leaving a form could be skipped
+- **Generated:** leaving after a login, a save or a delete ran only if the screen was in front at that moment (`ifResumed`).
+- **Why wrong:** the state says "done" once. If that moment is missed, for example during the screen animation, the user
+  stays on a form that can do nothing more.
+- **Found by:** an AI code review. Not reproduced on a device.
+- **Fix:** `ifResumed` is only for taps; what comes from the state always runs.
+- **Rule:** guard against double taps where the tap is, not where the state changes.
+
 _Students: add your own entries here._

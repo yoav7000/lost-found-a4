@@ -23,7 +23,6 @@
     <string name="field_phone">טלפון ליצירת קשר</string>
     <string name="field_location">מיקום (איפה אבד או נמצא)</string>
     <string name="field_location_short">מיקום</string>
-    <string name="field_status">סטטוס</string>
     <string name="error_required">שדה חובה</string>
     <string name="error_id_taken">פריט אחר כבר משתמש במזהה הזה</string>
     <string name="not_given">לא צוין</string>

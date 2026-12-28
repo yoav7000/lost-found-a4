@@ -58,6 +58,7 @@ import com.example.lostfound.ui.common.LabeledField
 import com.example.lostfound.ui.common.PickerField
 import com.example.lostfound.ui.common.TestTags
 import com.example.lostfound.ui.common.message
+import com.example.lostfound.ui.common.timeText
 
 /**
  * The form shared by New item and Edit item. Stateless: it shows [form] and sends every change through
@@ -149,7 +150,7 @@ fun ItemForm(
             enabled = enabled,
         )
         PickerField(
-            value = DateTimeText.time(fields.time),
+            value = timeText(fields.time),
             label = stringResource(R.string.field_time),
             icon = painterResource(R.drawable.ic_schedule),
             pickDescription = stringResource(R.string.pick_time),
